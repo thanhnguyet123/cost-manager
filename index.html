@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sổ Tính Cost & Doanh Thu</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Màn hình Đăng nhập -->
+  <div id="login-screen" class="login-wrapper">
+    <div class="login-box">
+      <h1>Sổ Tính Cost</h1>
+      <p class="subtitle">Đăng nhập để quản lý nguyên liệu và doanh thu</p>
+      <form id="login-form">
+        <div class="field">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" required autocomplete="email" placeholder="Nhập email của bạn">
+        </div>
+        <div class="field">
+          <label for="login-password">Mật khẩu</label>
+          <input type="password" id="login-password" required autocomplete="current-password" placeholder="Nhập mật khẩu">
+        </div>
+        <p id="login-error" class="error-text hidden"></p>
+        <button type="submit" id="login-btn" class="btn btn-primary btn-full">Đăng nhập</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Giao diện chính với Sidebar -->
+  <div id="app-screen" class="app-layout hidden">
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">Sổ Tính Cost</div>
+        <nav class="side-nav" id="main-tabs">
+          <button class="nav-item active" data-tab="materials">Nhập hàng</button>
+          <button class="nav-item" data-tab="unit-costs">Đơn giá lẻ</button>
+          <button class="nav-item" data-tab="products">Tính Cost SP</button>
+          <button class="nav-item" data-tab="sales">Bán hàng</button>
+          <button class="nav-item" data-tab="revenue">Doanh thu</button>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div id="user-email" class="user-email"></div>
+        <button id="logout-btn" class="btn btn-ghost btn-sm btn-full">Đăng xuất</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="container">
+
+        <!-- TRANG: NHẬP HÀNG -->
+        <section id="tab-materials" class="tab-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Sổ nhập hàng</h2>
+              <p class="muted">Theo dõi tổng số tiền đã chi để nhập nguyên liệu đầu vào.</p>
+            </div>
+            <div class="summary-strip">
+              <div class="stat-item">
+                <span class="stat-label">Tổng mục</span>
+                <strong id="mat-count" class="num">0</strong>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">Tổng tiền đã nhập</span>
+                <strong id="mat-total-value" class="num">0 đ</strong>
+              </div>
+            </div>
+          </div>
+
+          <form id="add-material-form" class="card inline-form">
+            <div class="field grow-2">
+              <label for="mat-name">Tên nguyên liệu *</label>
+              <input type="text" id="mat-name" required placeholder="VD: Kẽm nhung, Ribbon...">
+            </div>
+            <div class="field w-unit">
+              <label for="mat-unit">Đơn vị</label>
+              <input type="text" id="mat-unit" value="cái" placeholder="bó, cuộn, gói...">
+            </div>
+            <div class="field w-price">
+              <label for="mat-price">Thành tiền (VNĐ) *</label>
+              <input type="number" id="mat-price" min="0" step="100" required placeholder="0" class="num">
+            </div>
+            <div class="field w-qty">
+              <label for="mat-qty">SL đã mua</label>
+              <input type="number" id="mat-qty" min="0" step="any" placeholder="0" class="num">
+            </div>
+            <div class="field grow-1">
+              <label for="mat-note">Ghi chú</label>
+              <input type="text" id="mat-note" placeholder="Tùy chọn">
+            </div>
+            <div class="field field-btn">
+              <label>&nbsp;</label>
+              <button type="submit" class="btn btn-primary">+ Thêm</button>
+            </div>
+          </form>
+
+          <div class="toolbar">
+            <input type="search" id="mat-search" class="search-input" placeholder="Tìm nhanh nguyên liệu...">
+            <span id="mat-status" class="muted"></span>
+          </div>
+
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-stt">STT</th>
+                  <th>Tên nguyên liệu</th>
+                  <th class="col-unit">Đơn vị</th>
+                  <th class="num col-price">Thành tiền (VNĐ)</th>
+                  <th class="num col-qty">SL mua</th>
+                  <th>Ghi chú</th>
+                  <th class="col-actions">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="materials-tbody">
+                <tr><td colspan="7" class="empty-cell">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TRANG: ĐƠN GIÁ LẺ -->
+        <section id="tab-unit-costs" class="tab-panel hidden">
+          <div class="panel-header">
+            <div>
+              <h2>Đơn giá lẻ nguyên liệu</h2>
+              <p class="muted">Giá vốn tính trên 1 đơn vị lẻ (1 cọng, 1 cái...). Trang Tính Cost SP sẽ lấy giá từ bảng này.</p>
+            </div>
+            <div class="summary-strip">
+              <div class="stat-item">
+                <span class="stat-label">Số loại nguyên liệu</span>
+                <strong id="uc-count" class="num">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <form id="add-unit-cost-form" class="card inline-form">
+            <div class="field grow-2">
+              <label for="uc-name">Tên nguyên liệu *</label>
+              <input type="text" id="uc-name" required placeholder="VD: Kẽm, Pompom...">
+            </div>
+            <div class="field w-unit">
+              <label for="uc-unit">Đơn vị lẻ</label>
+              <input type="text" id="uc-unit" value="cái" placeholder="cọng, cái...">
+            </div>
+            <div class="field w-price">
+              <label for="uc-cost">Giá 1 đơn vị (VNĐ) *</label>
+              <input type="number" id="uc-cost" min="0" step="any" required placeholder="0" class="num">
+            </div>
+            <div class="field grow-1">
+              <label for="uc-note">Ghi chú</label>
+              <input type="text" id="uc-note" placeholder="Tùy chọn">
+            </div>
+            <div class="field field-btn">
+              <label>&nbsp;</label>
+              <button type="submit" class="btn btn-primary">+ Thêm</button>
+            </div>
+          </form>
+
+          <div class="toolbar">
+            <input type="search" id="uc-search" class="search-input" placeholder="Tìm nhanh nguyên liệu...">
+          </div>
+
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-stt">STT</th>
+                  <th>Tên nguyên liệu</th>
+                  <th class="col-unit">Đơn vị lẻ</th>
+                  <th class="num col-price">Giá cost / 1 ĐV</th>
+                  <th>Ghi chú</th>
+                  <th class="col-actions">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="unit-costs-tbody">
+                <tr><td colspan="6" class="empty-cell">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TRANG: TÍNH COST SẢN PHẨM -->
+        <section id="tab-products" class="tab-panel hidden">
+          <div class="panel-header">
+            <div>
+              <h2>Tính Cost sản phẩm</h2>
+              <p class="muted">Chọn hoặc gõ tên nguyên liệu từ Đơn giá lẻ và nhập số lượng dùng cho 1 sản phẩm.</p>
+            </div>
+          </div>
+
+          <div class="card form-section">
+            <div class="section-title-row">
+              <h3 id="prod-form-title">Thêm sản phẩm mới</h3>
+              <button type="button" id="prod-cancel-edit" class="btn btn-ghost btn-sm hidden">Hủy chỉnh sửa</button>
+            </div>
+
+            <form id="product-form">
+              <div class="prod-top-grid">
+                <div class="field">
+                  <label for="prod-name">Tên sản phẩm *</label>
+                  <input type="text" id="prod-name" required placeholder="VD: Móc khóa tuần lộc (lớn)">
+                </div>
+                <div class="field">
+                  <label for="prod-selling-price">Giá bán lẻ (VNĐ)</label>
+                  <input type="number" id="prod-selling-price" min="0" step="1000" placeholder="0" class="num">
+                </div>
+                <div class="field">
+                  <label for="prod-wholesale-price">Giá bán sỉ (VNĐ)</label>
+                  <input type="number" id="prod-wholesale-price" min="0" step="1000" placeholder="0" class="num">
+                </div>
+                <div class="field">
+                  <label for="prod-image">Hình ảnh sản phẩm</label>
+                  <input type="file" id="prod-image" accept="image/*" class="file-input">
+                </div>
+                <div class="img-preview-box">
+                  <img id="prod-img-preview" class="hidden" alt="Xem trước">
+                  <span id="prod-img-placeholder" class="muted">Chưa có ảnh</span>
+                </div>
+              </div>
+
+              <div class="recipe-box">
+                <div class="recipe-header">
+                  <span class="recipe-label">Định mức nguyên liệu</span>
+                  <button type="button" id="add-recipe-row-btn" class="btn btn-ghost btn-sm">+ Thêm dòng nguyên liệu</button>
+                </div>
+
+                <datalist id="material-costs-datalist"></datalist>
+                <div id="recipe-rows" class="recipe-rows"></div>
+
+                <div class="cost-footer">
+                  <div>
+                    <span class="muted">Tổng giá Cost ước tính:</span>
+                    <strong id="prod-live-cost" class="live-cost num">0 đ</strong>
+                  </div>
+                  <button type="submit" id="prod-submit-btn" class="btn btn-primary">Lưu sản phẩm</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div class="toolbar">
+            <input type="search" id="prod-search" class="search-input" placeholder="Tìm sản phẩm...">
+          </div>
+
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-img">Hình</th>
+                  <th>Tên sản phẩm</th>
+                  <th>Nguyên liệu sử dụng</th>
+                  <th class="num col-price">Giá Cost</th>
+                  <th class="num col-price">Giá lẻ</th>
+                  <th class="num col-price">Giá sỉ</th>
+                  <th class="num col-price">Lãi lẻ</th>
+                  <th class="num col-price">Lãi sỉ</th>
+                  <th class="col-actions">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="products-tbody">
+                <tr><td colspan="9" class="empty-cell">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TRANG: BÁN HÀNG -->
+        <section id="tab-sales" class="tab-panel hidden">
+          <div class="panel-header">
+            <div>
+              <h2>Ghi nhận bán hàng</h2>
+              <p class="muted">Chọn sản phẩm và loại khách (lẻ/sỉ), giá bán sẽ tự động lấy từ trang Tính Cost SP.</p>
+            </div>
+          </div>
+
+          <form id="add-sale-form" class="card inline-form">
+            <div class="field grow-2">
+              <label for="sale-product">Sản phẩm *</label>
+              <select id="sale-product" required>
+                <option value="">-- Chọn sản phẩm --</option>
+              </select>
+            </div>
+            <div class="field w-price">
+              <label for="sale-customer-type">Loại khách *</label>
+              <select id="sale-customer-type" required>
+                <option value="retail">Khách lẻ</option>
+                <option value="wholesale">Khách sỉ</option>
+              </select>
+            </div>
+            <div class="field w-qty">
+              <label for="sale-qty">Số lượng *</label>
+              <input type="number" id="sale-qty" min="1" step="1" placeholder="1" required class="num">
+            </div>
+            <div class="field w-date">
+              <label for="sale-date">Ngày bán</label>
+              <input type="date" id="sale-date" required>
+            </div>
+            <div class="field grow-1">
+              <label for="sale-note">Ghi chú</label>
+              <input type="text" id="sale-note" placeholder="Tùy chọn">
+            </div>
+            <div class="field field-btn">
+              <label>&nbsp;</label>
+              <button type="submit" class="btn btn-primary">+ Ghi nhận</button>
+            </div>
+          </form>
+
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-date">Ngày</th>
+                  <th>Sản phẩm</th>
+                  <th class="col-unit">Loại khách</th>
+                  <th class="num col-qty">SL bán</th>
+                  <th class="num col-price">Giá bán</th>
+                  <th class="num col-price">Cost lúc bán</th>
+                  <th class="num col-total">Thành tiền</th>
+                  <th>Ghi chú</th>
+                  <th class="col-actions">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="sales-tbody">
+                <tr><td colspan="9" class="empty-cell">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TRANG: DOANH THU -->
+        <section id="tab-revenue" class="tab-panel hidden">
+          <div class="panel-header">
+            <div>
+              <h2>Tổng hợp doanh thu</h2>
+              <p class="muted">Thống kê doanh thu, tổng vốn và lợi nhuận theo từng loại sản phẩm.</p>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="stat-label">Tổng số lượng đã bán</span>
+              <strong id="rev-total-qty" class="kpi-value num">0</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Tổng doanh thu</span>
+              <strong id="rev-total-sales" class="kpi-value num">0 đ</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Tổng giá vốn (Cost)</span>
+              <strong id="rev-total-cost" class="kpi-value num">0 đ</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Tổng lợi nhuận</span>
+              <strong id="rev-total-profit" class="kpi-value num accent-text">0 đ</strong>
+            </div>
+          </div>
+
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-stt">STT</th>
+                  <th>Sản phẩm</th>
+                  <th class="num col-qty">Tổng SL bán</th>
+                  <th class="num col-total">Tổng doanh thu</th>
+                  <th class="num col-total">Tổng giá vốn</th>
+                  <th class="num col-total">Lợi nhuận</th>
+                  <th class="num col-unit">Biên lãi</th>
+                </tr>
+              </thead>
+              <tbody id="revenue-tbody">
+                <tr><td colspan="7" class="empty-cell">Đang tải dữ liệu...</td></tr>
+              </tbody>
+              <tfoot id="revenue-tfoot"></tfoot>
+            </table>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/materials.js"></script>
+  <script src="js/unit_costs.js"></script>
+  <script src="js/products.js"></script>
+  <script src="js/sales.js"></script>
+  <script src="js/revenue.js"></script>
+</body>
+</html>
