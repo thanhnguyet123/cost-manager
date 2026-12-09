@@ -258,7 +258,7 @@ window.SalesPage = (() => {
     }
   }
 
-  // CHẾ ĐỘ 1: Gom theo từng khách (tách riêng Khách lẻ / Khách sỉ)
+  // CHẾ ĐỘ 1: Gom theo từng khách (tách riêng Khách lẻ / Khách sỉ, kèm Cọc & Đã thanh toán từng đợt)
   function renderByCustomer(list) {
     const customerMap = new Map();
 
@@ -310,6 +310,11 @@ window.SalesPage = (() => {
         );
         const batchQty = batchItems.reduce((sum, i) => sum + (Number(i.quantity_sold) || 0), 0);
 
+        const batchIdsCsv = batchItems.map((i) => i.id).join(',');
+        const isPaid = batchItems.every((i) => i.is_paid === true);
+        const deposit = Number(batchItems[0]?.deposit_amount) || 0;
+        const remaining = Math.max(0, batchTotal - deposit);
+
         const rowsHtml = batchItems.map((s) => {
           const lineTotal = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
           const prodName = s.products ? s.products.name : '(Đã xóa)';
@@ -330,7 +335,19 @@ window.SalesPage = (() => {
         return `
           <div class="batch-subbar">
             <span><strong>Đợt ${batchNumberMap[dateStr]}</strong> — Ngày ${formatDateVN(dateStr)} (${batchItems.length} SP, SL ${App.formatNumber(batchQty)})</span>
-            <strong class="num">Tổng đợt: ${App.formatVND(batchTotal)}</strong>
+            <div class="batch-payment-bar">
+              <div class="deposit-wrap">
+                <span class="muted">Cọc:</span>
+                <input type="number" min="0" step="1000" class="deposit-input num" value="${deposit || ''}" placeholder="0"
+                  onchange="SalesPage.saveBatchDeposit('${batchIdsCsv}', this)">
+              </div>
+              ${!isPaid ? `<span class="remaining-text num">Còn: ${App.formatVND(remaining)}</span>` : ''}
+              <label class="paid-toggle ${isPaid ? 'is-paid' : ''}">
+                <input type="checkbox" ${isPaid ? 'checked' : ''} onchange="SalesPage.toggleBatchPaid('${batchIdsCsv}', this.checked)">
+                ${isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
+              </label>
+              <strong class="num">Tổng đợt: ${App.formatVND(batchTotal)}</strong>
+            </div>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -388,9 +405,12 @@ window.SalesPage = (() => {
         const typeBadge = s.customer_type === 'wholesale'
           ? '<span class="badge badge-wholesale" style="margin-left:6px;">Sỉ</span>'
           : '<span class="badge badge-retail" style="margin-left:6px;">Lẻ</span>';
+        const paidBadge = s.is_paid
+          ? '<span class="badge" style="margin-left:6px; background:#dcfce7; color:#166534; border-color:#86efac;">Đã TT</span>'
+          : '';
         const displayCost = getDisplayCost(s);
         const encodedKey = encodeURIComponent(makeCustomerKey(s.customer_name, s.customer_contact, s.customer_type));
-        const custHtml = `<div><strong class="clickable-name">${App.escapeHtml(s.customer_name || 'Khách lẻ')}</strong>${typeBadge}</div>` +
+        const custHtml = `<div><strong class="clickable-name">${App.escapeHtml(s.customer_name || 'Khách lẻ')}</strong>${typeBadge}${paidBadge}</div>` +
           (s.customer_contact ? `<div class="muted" style="font-size:12px;">${App.escapeHtml(s.customer_contact)}</div>` : '');
 
         return `
@@ -599,6 +619,45 @@ window.SalesPage = (() => {
     await load();
   }
 
+  // Bật / tắt Đã thanh toán cho toàn bộ sản phẩm trong 1 đợt của khách
+  async function toggleBatchPaid(idsCsv, isPaid) {
+    const ids = idsCsv.split(',').filter(Boolean);
+    if (!ids.length) return;
+
+    const { error } = await db
+      .from('sales')
+      .update({ is_paid: isPaid })
+      .in('id', ids);
+
+    if (error) {
+      alert('Lỗi cập nhật trạng thái thanh toán: ' + error.message);
+      return;
+    }
+
+    App.toast(isPaid ? 'Đã đánh dấu Đã thanh toán (đã cộng vào Doanh thu)' : 'Đã chuyển về Chưa thanh toán');
+    await load();
+  }
+
+  // Lưu số tiền cọc cho 1 đợt của khách
+  async function saveBatchDeposit(idsCsv, inputEl) {
+    const ids = idsCsv.split(',').filter(Boolean);
+    if (!ids.length) return;
+
+    const depositAmount = Math.max(0, Number(inputEl.value) || 0);
+    const { error } = await db
+      .from('sales')
+      .update({ deposit_amount: depositAmount })
+      .in('id', ids);
+
+    if (error) {
+      alert('Lỗi lưu tiền cọc: ' + error.message);
+      return;
+    }
+
+    App.toast(`Đã lưu tiền cọc: ${App.formatVND(depositAmount)}`);
+    await load();
+  }
+
   // Lưu đổi tên khách, SĐT/Zalo & Loại khách trong Modal
   renameForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -652,7 +711,9 @@ window.SalesPage = (() => {
       unit_selling_price: getUnitPrice(product_id, customer_type),
       unit_cost_snapshot: product.currentCost || 0,
       sold_at: qaDateEl.value || todayISO,
-      note: qaNoteEl.value.trim()
+      note: qaNoteEl.value.trim(),
+      is_paid: false,
+      deposit_amount: 0
     };
 
     const { error } = await db.from('sales').insert([payload]);
@@ -692,7 +753,9 @@ window.SalesPage = (() => {
           unit_selling_price: getUnitPrice(product_id, customer_type),
           unit_cost_snapshot: product.currentCost || 0,
           sold_at,
-          note
+          note,
+          is_paid: false,
+          deposit_amount: 0
         });
       }
     });
@@ -732,27 +795,31 @@ window.SalesPage = (() => {
     await load();
   }
 
+  // Xóa toàn bộ đơn hàng của khách đang mở trong Modal
+  const custDeleteBtn = document.getElementById('cust-delete-btn');
+  if (custDeleteBtn) {
+    custDeleteBtn.addEventListener('click', async () => {
+      const custSales = getActiveCustomerSales();
+      if (!custSales.length) return;
+
+      const custName = editNameEl.value.trim() || 'Khách lẻ (không tên)';
+      if (!confirm(`Xóa khách "${custName}" cùng toàn bộ ${custSales.length} dòng sản phẩm đã đặt?`)) return;
+
+      const ids = custSales.map((s) => s.id);
+      const { error } = await db.from('sales').delete().in('id', ids);
+      if (error) {
+        alert('Lỗi xóa khách hàng: ' + error.message);
+        return;
+      }
+
+      App.toast(`Đã xóa khách "${custName}"`);
+      closeCustomerModal();
+      await load();
+    });
+  }
+
   // Sự kiện đóng Modal & chuyển chế độ xem
   document.getElementById('cust-modal-close').addEventListener('click', closeCustomerModal);
-  // Xóa toàn bộ đơn hàng của khách đang mở trong Modal
-  document.getElementById('cust-delete-btn').addEventListener('click', async () => {
-    const custSales = getActiveCustomerSales();
-    if (!custSales.length) return;
-
-    const custName = editNameEl.value.trim() || 'Khách lẻ (không tên)';
-    if (!confirm(`Xóa khách "${custName}" cùng toàn bộ ${custSales.length} dòng sản phẩm đã đặt?`)) return;
-
-    const ids = custSales.map((s) => s.id);
-    const { error } = await db.from('sales').delete().in('id', ids);
-    if (error) {
-      alert('Lỗi xóa khách hàng: ' + error.message);
-      return;
-    }
-
-    App.toast(`Đã xóa khách "${custName}"`);
-    closeCustomerModal();
-    await load();
-  });
   modal.addEventListener('click', (e) => {
     if (e.target === modal) closeCustomerModal();
   });
@@ -778,6 +845,8 @@ window.SalesPage = (() => {
     onModalRowProductChange,
     updateModalRowTotal,
     saveModalRow,
+    toggleBatchPaid,
+    saveBatchDeposit,
     remove
   };
 })();
