@@ -1,17 +1,143 @@
 window.SalesPage = (() => {
   let products = [];
   let sales = [];
-  let editingId = null;
+  let viewMode = 'customer'; // 'customer' | 'batch'
+  let activeCustomerKey = null;
 
   const form = document.getElementById('add-sale-form');
-  const selectEl = document.getElementById('sale-product');
+  const customerNameInput = document.getElementById('sale-customer-name');
+  const customerContactInput = document.getElementById('sale-customer-contact');
+  const customerDatalistEl = document.getElementById('sales-customers-datalist');
   const customerTypeEl = document.getElementById('sale-customer-type');
-  const qtyInput = document.getElementById('sale-qty');
   const dateInput = document.getElementById('sale-date');
   const noteInput = document.getElementById('sale-note');
-  const tbody = document.getElementById('sales-tbody');
+  const saleItemRowsEl = document.getElementById('sale-item-rows');
+  const addSaleItemBtn = document.getElementById('add-sale-item-btn');
+  const saleLiveTotalEl = document.getElementById('sale-live-total');
+  const saleSubmitBtn = document.getElementById('sale-submit-btn');
 
-  dateInput.value = new Date().toISOString().split('T')[0];
+  const searchInput = document.getElementById('sale-search');
+  const statusEl = document.getElementById('sale-status');
+  const containerEl = document.getElementById('sales-view-container');
+  const viewSwitcherEl = document.getElementById('sales-view-switcher');
+
+  const modal = document.getElementById('customer-detail-modal');
+  const modalTitleEl = document.getElementById('cust-modal-title');
+  const modalSummaryEl = document.getElementById('cust-modal-summary');
+  const renameForm = document.getElementById('cust-rename-form');
+  const editNameEl = document.getElementById('cust-edit-name');
+  const editContactEl = document.getElementById('cust-edit-contact');
+  const editTypeEl = document.getElementById('cust-edit-type');
+
+  const quickAddForm = document.getElementById('cust-quick-add-form');
+  const qaProductEl = document.getElementById('qa-product');
+  const qaQtyEl = document.getElementById('qa-qty');
+  const qaDateEl = document.getElementById('qa-date');
+  const qaNoteEl = document.getElementById('qa-note');
+  const modalBatchesEl = document.getElementById('cust-modal-batches');
+
+  const todayISO = new Date().toISOString().split('T')[0];
+  if (dateInput) dateInput.value = todayISO;
+  if (qaDateEl) qaDateEl.value = todayISO;
+
+  if (customerNameInput) {
+    customerNameInput.addEventListener('change', () => {
+      const val = customerNameInput.value.trim();
+      if (val.includes(' — ')) {
+        const [namePart, contactPart] = val.split(' — ');
+        customerNameInput.value = namePart.trim();
+        if (customerContactInput) customerContactInput.value = (contactPart || '').trim();
+      }
+    });
+  }
+
+  function makeCustomerKey(name, contact, customerType) {
+    const type = customerType === 'wholesale' ? 'wholesale' : 'retail';
+    return `${(name || '').trim().toLowerCase()}||${(contact || '').trim().toLowerCase()}||${type}`;
+  }
+
+  function formatDateVN(isoDate) {
+    if (!isoDate) return '';
+    const [y, m, d] = isoDate.split('-');
+    return d && m && y ? `${d}/${m}/${y}` : isoDate;
+  }
+
+  function getProductById(productId) {
+    return products.find((item) => item.id === productId) || null;
+  }
+
+  function getUnitPrice(productId, customerType) {
+    const p = getProductById(productId);
+    if (!p) return 0;
+    return customerType === 'wholesale'
+      ? Number(p.wholesale_price) || 0
+      : Number(p.selling_price) || 0;
+  }
+
+  function getDisplayCost(sale) {
+    const snap = Number(sale.unit_cost_snapshot) || 0;
+    if (snap > 0) return snap;
+    const prod = getProductById(sale.product_id);
+    return prod ? (prod.currentCost || 0) : 0;
+  }
+
+  function getProductOptionsHtml(selectedId = '') {
+    const opts = ['<option value="">-- Chọn sản phẩm --</option>'];
+    products.forEach((p) => {
+      opts.push(`<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${App.escapeHtml(p.name)}</option>`);
+    });
+    return opts.join('');
+  }
+
+  function addSaleItemRow(productId = '', qty = '') {
+    if (!saleItemRowsEl) return;
+    const row = document.createElement('div');
+    row.className = 'sale-item-row';
+    row.innerHTML = `
+      <select class="sale-row-product" required>${getProductOptionsHtml(productId)}</select>
+      <input type="number" class="sale-row-qty num" min="1" step="1" value="${qty}" placeholder="SL" required>
+      <span class="sale-row-price num muted" title="Giá bán">0 đ</span>
+      <span class="sale-row-cost num muted" title="Giá Cost">Cost: 0 đ</span>
+      <strong class="sale-row-total num">0 đ</strong>
+      <button type="button" class="btn btn-danger btn-sm remove-sale-row-btn" title="Xóa dòng">X</button>
+    `;
+
+    row.querySelector('.sale-row-product').addEventListener('change', updateSaleFormTotals);
+    row.querySelector('.sale-row-qty').addEventListener('input', updateSaleFormTotals);
+    row.querySelector('.remove-sale-row-btn').addEventListener('click', () => {
+      row.remove();
+      if (saleItemRowsEl.children.length === 0) addSaleItemRow();
+      updateSaleFormTotals();
+    });
+
+    saleItemRowsEl.appendChild(row);
+    updateSaleFormTotals();
+  }
+
+  function updateSaleFormTotals() {
+    if (!saleItemRowsEl || !saleLiveTotalEl || !customerTypeEl) return;
+    const custType = customerTypeEl.value;
+    let grandTotal = 0;
+
+    saleItemRowsEl.querySelectorAll('.sale-item-row').forEach((row) => {
+      const prodId = row.querySelector('.sale-row-product').value;
+      const qty = Number(row.querySelector('.sale-row-qty').value) || 0;
+      const prod = getProductById(prodId);
+      const price = prod ? getUnitPrice(prodId, custType) : 0;
+      const cost = prod ? (prod.currentCost || 0) : 0;
+      const lineTotal = price * qty;
+      grandTotal += lineTotal;
+
+      row.querySelector('.sale-row-price').textContent = App.formatVND(price);
+      row.querySelector('.sale-row-cost').textContent = `Cost: ${App.formatVND(cost)}`;
+      row.querySelector('.sale-row-total').textContent = App.formatVND(lineTotal);
+    });
+
+    saleLiveTotalEl.textContent = App.formatVND(grandTotal);
+  }
+
+  if (customerTypeEl) customerTypeEl.addEventListener('change', updateSaleFormTotals);
+  if (addSaleItemBtn) addSaleItemBtn.addEventListener('click', () => addSaleItemRow());
 
   async function load() {
     const [matRes, prodRes, saleRes] = await Promise.all([
@@ -43,155 +169,626 @@ window.SalesPage = (() => {
     });
 
     sales = saleRes.data || [];
-    renderProductSelect();
-    renderTable();
+    if (qaProductEl) qaProductEl.innerHTML = getProductOptionsHtml(qaProductEl.value);
+    renderCustomerDatalist();
+
+    if (saleItemRowsEl) {
+      if (saleItemRowsEl.children.length === 0) {
+        addSaleItemRow();
+      } else {
+        saleItemRowsEl.querySelectorAll('.sale-row-product').forEach((sel) => {
+          const cur = sel.value;
+          sel.innerHTML = getProductOptionsHtml(cur);
+        });
+        updateSaleFormTotals();
+      }
+    }
+
+    render();
+
+    if (activeCustomerKey && modal && !modal.classList.contains('hidden')) {
+      renderCustomerModal();
+    }
   }
 
-  function renderProductSelect() {
-    const current = selectEl.value;
-    const opts = ['<option value="">-- Chọn sản phẩm --</option>'];
-    products.forEach((p) => {
-      opts.push(
-        `<option value="${p.id}">${App.escapeHtml(p.name)} (Lẻ: ${App.formatVND(p.selling_price)} | Sỉ: ${App.formatVND(p.wholesale_price)})</option>`
+  function renderCustomerDatalist() {
+    if (!customerDatalistEl) return;
+    const seen = new Set();
+    const options = [];
+
+    sales.forEach((s) => {
+      const name = (s.customer_name || '').trim();
+      const contact = (s.customer_contact || '').trim();
+      if (!name) return;
+      const label = contact ? `${name} — ${contact}` : name;
+      const key = label.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        options.push(label);
+      }
+    });
+
+    options.sort((a, b) => a.localeCompare(b, 'vi'));
+    customerDatalistEl.innerHTML = options
+      .map((label) => `<option value="${App.escapeHtml(label)}"></option>`)
+      .join('');
+  }
+
+  function getFilteredSales() {
+    const keyword = (searchInput?.value || '').trim().toLowerCase();
+    if (!keyword) return sales;
+
+    return sales.filter((s) => {
+      const prodName = (s.products?.name || '').toLowerCase();
+      const custName = (s.customer_name || '').toLowerCase();
+      const custContact = (s.customer_contact || '').toLowerCase();
+      const custType = s.customer_type === 'wholesale' ? 'khách sỉ' : 'khách lẻ';
+      const note = (s.note || '').toLowerCase();
+      const date = (s.sold_at || '').toLowerCase();
+      const dateVN = formatDateVN(s.sold_at).toLowerCase();
+      return (
+        prodName.includes(keyword) ||
+        custName.includes(keyword) ||
+        custContact.includes(keyword) ||
+        custType.includes(keyword) ||
+        note.includes(keyword) ||
+        date.includes(keyword) ||
+        dateVN.includes(keyword)
       );
     });
-    selectEl.innerHTML = opts.join('');
-    if (current) selectEl.value = current;
   }
 
-  function getUnitPrice(productId, customerType) {
-    const p = products.find((item) => item.id === productId);
-    if (!p) return 0;
-    return customerType === 'wholesale'
-      ? Number(p.wholesale_price) || 0
-      : Number(p.selling_price) || 0;
-  }
+  function render() {
+    if (!containerEl) return;
+    const filtered = getFilteredSales();
+    if (statusEl && searchInput) {
+      statusEl.textContent = searchInput.value.trim()
+        ? `Hiển thị ${filtered.length}/${sales.length} đơn`
+        : '';
+    }
 
-  function renderTable() {
-    if (sales.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" class="empty-cell">Chưa có đơn bán hàng nào.</td></tr>';
+    if (filtered.length === 0) {
+      containerEl.innerHTML = '<div class="card empty-cell">Chưa có đơn bán hàng nào.</div>';
       return;
     }
 
-    tbody.innerHTML = sales.map((s) => {
-      const lineTotal = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
-      const prodName = s.products ? s.products.name : '(Đã xóa)';
-      const customerLabel = s.customer_type === 'wholesale' ? 'Khách sỉ' : 'Khách lẻ';
+    if (viewMode === 'batch') {
+      renderByBatch(filtered);
+    } else {
+      renderByCustomer(filtered);
+    }
+  }
 
-      if (editingId === s.id) {
+  function renderByCustomer(list) {
+    const customerMap = new Map();
+
+    list.forEach((s) => {
+      const rawName = (s.customer_name || '').trim();
+      const rawContact = (s.customer_contact || '').trim();
+      const key = makeCustomerKey(rawName, rawContact, s.customer_type);
+
+      if (!customerMap.has(key)) {
+        customerMap.set(key, {
+          key,
+          name: rawName || 'Khách lẻ (không tên)',
+          rawName,
+          rawContact,
+          customerType: s.customer_type === 'wholesale' ? 'wholesale' : 'retail',
+          items: [],
+          productIds: new Set(),
+          totalMoney: 0,
+          totalQty: 0
+        });
+      }
+
+      const group = customerMap.get(key);
+      const lineTotal = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
+      group.items.push(s);
+      if (s.product_id) group.productIds.add(s.product_id);
+      group.totalMoney += lineTotal;
+      group.totalQty += Number(s.quantity_sold) || 0;
+    });
+
+    const groups = Array.from(customerMap.values());
+
+    containerEl.innerHTML = groups.map((g) => {
+      const uniqueDatesAsc = [...new Set(g.items.map((i) => i.sold_at))].sort();
+      const batchNumberMap = {};
+      uniqueDatesAsc.forEach((d, idx) => { batchNumberMap[d] = idx + 1; });
+      const datesDesc = [...uniqueDatesAsc].reverse();
+      const encodedKey = encodeURIComponent(g.key);
+      const spCount = g.productIds.size || g.items.length;
+      const typeBadgeHtml = g.customerType === 'wholesale'
+        ? '<span class="badge badge-wholesale">Khách sỉ</span>'
+        : '<span class="badge badge-retail">Khách lẻ</span>';
+
+      const batchesHtml = datesDesc.map((dateStr) => {
+        const batchItems = g.items.filter((i) => i.sold_at === dateStr);
+        const batchTotal = batchItems.reduce(
+          (sum, i) => sum + (Number(i.unit_selling_price) || 0) * (Number(i.quantity_sold) || 0),
+          0
+        );
+        const batchQty = batchItems.reduce((sum, i) => sum + (Number(i.quantity_sold) || 0), 0);
+
+        const batchIdsCsv = batchItems.map((i) => i.id).join(',');
+        const isPaid = batchItems.every((i) => i.is_paid === true);
+        const deposit = Number(batchItems[0]?.deposit_amount) || 0;
+        const remaining = Math.max(0, batchTotal - deposit);
+
+        const rowsHtml = batchItems.map((s) => {
+          const lineTotal = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
+          const prodName = s.products ? s.products.name : '(Đã xóa)';
+          const displayCost = getDisplayCost(s);
+
+          return `
+            <tr class="clickable-row" onclick="SalesPage.openCustomerModal('${encodedKey}')" title="Bấm để mở tab chỉnh sửa">
+              <td><strong>${App.escapeHtml(prodName)}</strong></td>
+              <td class="num col-qty">${App.formatNumber(s.quantity_sold)}</td>
+              <td class="num col-price">${App.formatVND(s.unit_selling_price)}</td>
+              <td class="num col-price muted">${App.formatVND(displayCost)}</td>
+              <td class="num col-total">${App.formatVND(lineTotal)}</td>
+              <td class="muted">${App.escapeHtml(s.note || '')}</td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <div class="batch-subbar">
+            <span><strong>Đợt ${batchNumberMap[dateStr]}</strong> — Ngày ${formatDateVN(dateStr)} (${batchItems.length} SP, SL ${App.formatNumber(batchQty)})</span>
+            <div class="batch-payment-bar">
+              <div class="deposit-wrap">
+                <span class="muted">Cọc:</span>
+                <input type="number" min="0" step="1000" class="deposit-input num" value="${deposit || ''}" placeholder="0"
+                  onchange="SalesPage.saveBatchDeposit('${batchIdsCsv}', this)">
+              </div>
+              ${!isPaid ? `<span class="remaining-text num">Còn: ${App.formatVND(remaining)}</span>` : ''}
+              <label class="paid-toggle ${isPaid ? 'is-paid' : ''}">
+                <input type="checkbox" ${isPaid ? 'checked' : ''} onchange="SalesPage.toggleBatchPaid('${batchIdsCsv}', this.checked)">
+                ${isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
+              </label>
+              <strong class="num">Tổng đợt: ${App.formatVND(batchTotal)}</strong>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Sản phẩm</th>
+                  <th class="num col-qty">SL</th>
+                  <th class="num col-price">Giá bán</th>
+                  <th class="num col-price">Giá Cost</th>
+                  <th class="num col-total">Thành tiền</th>
+                  <th>Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="group-card">
+          <div class="group-header clickable-row" onclick="SalesPage.openCustomerModal('${encodedKey}')" title="Bấm vào tên khách để mở tab chỉnh sửa & thêm sản phẩm">
+            <div class="group-title-wrap">
+              <span class="group-title clickable-name">${App.escapeHtml(g.name)}</span>
+              ${typeBadgeHtml}
+              ${g.rawContact ? `<span class="badge">${App.escapeHtml(g.rawContact)}</span>` : ''}
+              <span class="badge">${uniqueDatesAsc.length} đợt · ${spCount} SP, SL ${App.formatNumber(g.totalQty)}</span>
+            </div>
+            <div class="group-total num accent-text">Tổng khách: ${App.formatVND(g.totalMoney)}</div>
+          </div>
+          ${batchesHtml}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderByBatch(list) {
+    const uniqueDatesAsc = [...new Set(list.map((i) => i.sold_at))].sort();
+    const batchNumberMap = {};
+    uniqueDatesAsc.forEach((d, idx) => { batchNumberMap[d] = idx + 1; });
+    const datesDesc = [...uniqueDatesAsc].reverse();
+
+    containerEl.innerHTML = datesDesc.map((dateStr) => {
+      const batchItems = list.filter((i) => i.sold_at === dateStr);
+      const batchTotal = batchItems.reduce(
+        (sum, i) => sum + (Number(i.unit_selling_price) || 0) * (Number(i.quantity_sold) || 0),
+        0
+      );
+      const batchQty = batchItems.reduce((sum, i) => sum + (Number(i.quantity_sold) || 0), 0);
+
+      const rowsHtml = batchItems.map((s) => {
+        const lineTotal = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
+        const prodName = s.products ? s.products.name : '(Đã xóa)';
+        const typeBadge = s.customer_type === 'wholesale'
+          ? '<span class="badge badge-wholesale" style="margin-left:6px;">Sỉ</span>'
+          : '<span class="badge badge-retail" style="margin-left:6px;">Lẻ</span>';
+        const paidBadge = s.is_paid
+          ? '<span class="badge" style="margin-left:6px; background:#dcfce7; color:#166534; border-color:#86efac;">Đã TT</span>'
+          : '';
+        const displayCost = getDisplayCost(s);
+        const encodedKey = encodeURIComponent(makeCustomerKey(s.customer_name, s.customer_contact, s.customer_type));
+        const custHtml = `<div><strong class="clickable-name">${App.escapeHtml(s.customer_name || 'Khách lẻ')}</strong>${typeBadge}${paidBadge}</div>` +
+          (s.customer_contact ? `<div class="muted" style="font-size:12px;">${App.escapeHtml(s.customer_contact)}</div>` : '');
+
+        return `
+          <tr class="clickable-row" onclick="SalesPage.openCustomerModal('${encodedKey}')" title="Bấm để mở tab khách hàng">
+            <td>${custHtml}</td>
+            <td><strong>${App.escapeHtml(prodName)}</strong></td>
+            <td class="num col-qty">${App.formatNumber(s.quantity_sold)}</td>
+            <td class="num col-price">${App.formatVND(s.unit_selling_price)}</td>
+            <td class="num col-price muted">${App.formatVND(displayCost)}</td>
+            <td class="num col-total">${App.formatVND(lineTotal)}</td>
+            <td class="muted">${App.escapeHtml(s.note || '')}</td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="group-card">
+          <div class="group-header">
+            <div class="group-title-wrap">
+              <span class="group-title">Đợt ${batchNumberMap[dateStr]} — ${formatDateVN(dateStr)}</span>
+              <span class="badge">${batchItems.length} SP, SL ${App.formatNumber(batchQty)}</span>
+            </div>
+            <div class="group-total num accent-text">Tổng đợt: ${App.formatVND(batchTotal)}</div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Khách hàng</th>
+                  <th>Sản phẩm</th>
+                  <th class="num col-qty">SL</th>
+                  <th class="num col-price">Giá bán</th>
+                  <th class="num col-price">Giá Cost</th>
+                  <th class="num col-total">Thành tiền</th>
+                  <th>Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openCustomerModal(encodedKey) {
+    if (!modal) return;
+    activeCustomerKey = decodeURIComponent(encodedKey);
+    renderCustomerModal();
+    modal.classList.remove('hidden');
+  }
+
+  function closeCustomerModal() {
+    if (!modal) return;
+    activeCustomerKey = null;
+    modal.classList.add('hidden');
+  }
+
+  function getActiveCustomerSales() {
+    if (!activeCustomerKey) return [];
+    return sales.filter((s) => makeCustomerKey(s.customer_name, s.customer_contact, s.customer_type) === activeCustomerKey);
+  }
+
+  function renderCustomerModal() {
+    if (!modalBatchesEl) return;
+    const custSales = getActiveCustomerSales();
+    if (custSales.length === 0) {
+      closeCustomerModal();
+      return;
+    }
+
+    const sample = custSales[0];
+    const rawName = (sample.customer_name || '').trim();
+    const rawContact = (sample.customer_contact || '').trim();
+    const custType = sample.customer_type === 'wholesale' ? 'wholesale' : 'retail';
+    const totalMoney = custSales.reduce((sum, s) => sum + (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0), 0);
+    const totalQty = custSales.reduce((sum, s) => sum + (Number(s.quantity_sold) || 0), 0);
+    const uniqueSp = new Set(custSales.map((s) => s.product_id)).size;
+
+    if (modalTitleEl) modalTitleEl.textContent = rawName || 'Khách lẻ (không tên)';
+    if (modalSummaryEl) modalSummaryEl.textContent = `${uniqueSp} SP, SL ${App.formatNumber(totalQty)} · Tổng tiền: ${App.formatVND(totalMoney)}`;
+    if (editNameEl) editNameEl.value = rawName;
+    if (editContactEl) editContactEl.value = rawContact;
+    if (editTypeEl) editTypeEl.value = custType;
+
+    const uniqueDatesAsc = [...new Set(custSales.map((i) => i.sold_at))].sort();
+    const batchNumberMap = {};
+    uniqueDatesAsc.forEach((d, idx) => { batchNumberMap[d] = idx + 1; });
+    const datesDesc = [...uniqueDatesAsc].reverse();
+
+    modalBatchesEl.innerHTML = datesDesc.map((dateStr) => {
+      const batchItems = custSales.filter((i) => i.sold_at === dateStr);
+      const batchTotal = batchItems.reduce(
+        (sum, i) => sum + (Number(i.unit_selling_price) || 0) * (Number(i.quantity_sold) || 0),
+        0
+      );
+
+      const rowsHtml = batchItems.map((s) => {
+        const displayCost = getDisplayCost(s);
         const prodOpts = products.map((p) =>
           `<option value="${p.id}" ${p.id === s.product_id ? 'selected' : ''}>${App.escapeHtml(p.name)}</option>`
         ).join('');
 
         return `
-          <tr data-id="${s.id}">
-            <td><input type="date" class="table-input edit-date" value="${App.escapeHtml(s.sold_at)}"></td>
-            <td><select class="table-input edit-product">${prodOpts}</select></td>
+          <tr data-modal-row-id="${s.id}">
             <td>
-              <select class="table-input edit-customer">
-                <option value="retail" ${s.customer_type !== 'wholesale' ? 'selected' : ''}>Khách lẻ</option>
-                <option value="wholesale" ${s.customer_type === 'wholesale' ? 'selected' : ''}>Khách sỉ</option>
-              </select>
+              <select class="table-input m-product" onchange="SalesPage.onModalRowProductChange('${s.id}')">${prodOpts}</select>
             </td>
-            <td><input type="number" min="1" step="1" class="table-input num edit-qty" value="${s.quantity_sold}"></td>
-            <td><input type="number" min="0" step="1000" class="table-input num edit-price" value="${s.unit_selling_price}"></td>
-            <td><input type="number" min="0" step="any" class="table-input num edit-cost" value="${s.unit_cost_snapshot}"></td>
-            <td class="num col-total">${App.formatVND(lineTotal)}</td>
-            <td><input type="text" class="table-input edit-note" value="${App.escapeHtml(s.note || '')}"></td>
-            <td class="col-actions">
-              <button class="btn btn-primary btn-sm" onclick="SalesPage.saveEdit('${s.id}')">Lưu</button>
-              <button class="btn btn-ghost btn-sm" onclick="SalesPage.cancelEdit()">Hủy</button>
+            <td style="width:76px;">
+              <input type="number" min="1" step="1" class="table-input num m-qty" value="${s.quantity_sold}" oninput="SalesPage.updateModalRowTotal('${s.id}')">
+            </td>
+            <td style="width:110px;">
+              <input type="number" min="0" step="1000" class="table-input num m-price" value="${s.unit_selling_price}" oninput="SalesPage.updateModalRowTotal('${s.id}')">
+            </td>
+            <td style="width:100px;">
+              <input type="number" min="0" step="any" class="table-input num m-cost" value="${displayCost}">
+            </td>
+            <td class="num col-total m-total" style="width:110px;">
+              ${App.formatVND((Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0))}
+            </td>
+            <td>
+              <input type="text" class="table-input m-note" value="${App.escapeHtml(s.note || '')}" placeholder="Ghi chú...">
+            </td>
+            <td style="width:110px;">
+              <div class="modal-row-actions">
+                <button type="button" class="btn btn-primary btn-sm" onclick="SalesPage.saveModalRow('${s.id}')">Lưu</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="SalesPage.remove('${s.id}')" title="Xóa dòng">X</button>
+              </div>
             </td>
           </tr>
         `;
-      }
+      }).join('');
 
       return `
-        <tr>
-          <td class="col-date">${App.escapeHtml(s.sold_at)}</td>
-          <td><strong>${App.escapeHtml(prodName)}</strong></td>
-          <td>${customerLabel}</td>
-          <td class="num">${App.formatNumber(s.quantity_sold)}</td>
-          <td class="num">${App.formatVND(s.unit_selling_price)}</td>
-          <td class="num muted">${App.formatVND(s.unit_cost_snapshot)}</td>
-          <td class="num col-total">${App.formatVND(lineTotal)}</td>
-          <td class="muted">${App.escapeHtml(s.note || '')}</td>
-          <td class="col-actions">
-            <button class="btn btn-ghost btn-sm" onclick="SalesPage.startEdit('${s.id}')">Sửa</button>
-            <button class="btn btn-danger btn-sm" onclick="SalesPage.remove('${s.id}')">Xóa</button>
-          </td>
-        </tr>
+        <div class="group-card">
+          <div class="batch-subbar">
+            <span><strong>Đợt ${batchNumberMap[dateStr]}</strong> — Ngày ${formatDateVN(dateStr)}</span>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <strong class="num">Tổng đợt: ${App.formatVND(batchTotal)}</strong>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="SalesPage.fillQuickAddDate('${dateStr}')">+ Thêm vào đợt này</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table modal-edit-table">
+              <thead>
+                <tr>
+                  <th>Sản phẩm</th>
+                  <th class="num">SL</th>
+                  <th class="num">Giá bán</th>
+                  <th class="num">Giá Cost</th>
+                  <th class="num">Thành tiền</th>
+                  <th>Ghi chú</th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
       `;
     }).join('');
   }
 
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const product_id = selectEl.value;
-    const product = products.find((p) => p.id === product_id);
-    if (!product) {
-      App.toast('Vui lòng chọn sản phẩm');
-      return;
-    }
-
-    const customer_type = customerTypeEl.value;
-    const unit_selling_price = getUnitPrice(product_id, customer_type);
-
-    const payload = {
-      product_id,
-      customer_type,
-      quantity_sold: parseInt(qtyInput.value, 10) || 1,
-      unit_selling_price,
-      unit_cost_snapshot: product.currentCost || 0,
-      sold_at: dateInput.value || new Date().toISOString().split('T')[0],
-      note: noteInput.value.trim()
-    };
-
-    const { error } = await db.from('sales').insert([payload]);
-    if (error) {
-      alert('Không lưu được đơn hàng. Chi tiết lỗi: ' + error.message);
-      return;
-    }
-
-    qtyInput.value = '';
-    noteInput.value = '';
-    App.toast(`Đã ghi nhận bán ${payload.quantity_sold} ${product.name}`);
-    await load();
-  });
-
-  function startEdit(id) {
-    editingId = id;
-    renderTable();
+  function fillQuickAddDate(dateStr) {
+    if (!qaDateEl || !qaProductEl) return;
+    qaDateEl.value = dateStr;
+    qaProductEl.focus();
+    App.toast(`Đã chọn sẵn ngày ${formatDateVN(dateStr)} — chọn SP rồi bấm + Thêm`);
   }
 
-  function cancelEdit() {
-    editingId = null;
-    renderTable();
+  function onModalRowProductChange(saleId) {
+    if (!modalBatchesEl) return;
+    const row = modalBatchesEl.querySelector(`tr[data-modal-row-id="${saleId}"]`);
+    if (!row) return;
+    const prodId = row.querySelector('.m-product').value;
+    const prod = getProductById(prodId);
+    if (!prod) return;
+    row.querySelector('.m-price').value = getUnitPrice(prodId, editTypeEl?.value || 'retail');
+    row.querySelector('.m-cost').value = prod.currentCost || 0;
+    updateModalRowTotal(saleId);
   }
 
-  async function saveEdit(id) {
-    const row = tbody.querySelector(`tr[data-id="${id}"]`);
+  function updateModalRowTotal(saleId) {
+    if (!modalBatchesEl) return;
+    const row = modalBatchesEl.querySelector(`tr[data-modal-row-id="${saleId}"]`);
+    if (!row) return;
+    const qty = Number(row.querySelector('.m-qty').value) || 0;
+    const price = Number(row.querySelector('.m-price').value) || 0;
+    row.querySelector('.m-total').textContent = App.formatVND(qty * price);
+  }
+
+  async function saveModalRow(saleId) {
+    if (!modalBatchesEl) return;
+    const row = modalBatchesEl.querySelector(`tr[data-modal-row-id="${saleId}"]`);
     if (!row) return;
 
     const payload = {
-      sold_at: row.querySelector('.edit-date').value,
-      product_id: row.querySelector('.edit-product').value,
-      customer_type: row.querySelector('.edit-customer').value,
-      quantity_sold: parseInt(row.querySelector('.edit-qty').value, 10) || 1,
-      unit_selling_price: Number(row.querySelector('.edit-price').value) || 0,
-      unit_cost_snapshot: Number(row.querySelector('.edit-cost').value) || 0,
-      note: row.querySelector('.edit-note').value.trim()
+      product_id: row.querySelector('.m-product').value,
+      quantity_sold: parseInt(row.querySelector('.m-qty').value, 10) || 1,
+      unit_selling_price: Number(row.querySelector('.m-price').value) || 0,
+      unit_cost_snapshot: Number(row.querySelector('.m-cost').value) || 0,
+      note: row.querySelector('.m-note').value.trim()
     };
 
-    const { error } = await db.from('sales').update(payload).eq('id', id);
+    const { error } = await db.from('sales').update(payload).eq('id', saleId);
     if (error) {
       alert('Lỗi cập nhật đơn hàng: ' + error.message);
       return;
     }
 
-    editingId = null;
-    App.toast('Đã cập nhật đơn bán hàng');
+    App.toast('Đã lưu thay đổi');
     await load();
+  }
+
+  async function toggleBatchPaid(idsCsv, isPaid) {
+    const ids = idsCsv.split(',').filter(Boolean);
+    if (!ids.length) return;
+
+    const { error } = await db
+      .from('sales')
+      .update({ is_paid: isPaid })
+      .in('id', ids);
+
+    if (error) {
+      alert('Lỗi cập nhật trạng thái thanh toán: ' + error.message);
+      return;
+    }
+
+    App.toast(isPaid ? 'Đã đánh dấu Đã thanh toán (đã cộng vào Doanh thu)' : 'Đã chuyển về Chưa thanh toán');
+    await load();
+  }
+
+  async function saveBatchDeposit(idsCsv, inputEl) {
+    const ids = idsCsv.split(',').filter(Boolean);
+    if (!ids.length) return;
+
+    const depositAmount = Math.max(0, Number(inputEl.value) || 0);
+    const { error } = await db
+      .from('sales')
+      .update({ deposit_amount: depositAmount })
+      .in('id', ids);
+
+    if (error) {
+      alert('Lỗi lưu tiền cọc: ' + error.message);
+      return;
+    }
+
+    App.toast(`Đã lưu tiền cọc: ${App.formatVND(depositAmount)}`);
+    await load();
+  }
+
+  if (renameForm) {
+    renameForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const custSales = getActiveCustomerSales();
+      if (!custSales.length) return;
+
+      const newName = (editNameEl?.value || '').trim();
+      const newContact = (editContactEl?.value || '').trim();
+      const newType = editTypeEl?.value || 'retail';
+      const ids = custSales.map((s) => s.id);
+
+      const { error } = await db
+        .from('sales')
+        .update({
+          customer_name: newName,
+          customer_contact: newContact,
+          customer_type: newType
+        })
+        .in('id', ids);
+
+      if (error) {
+        alert('Lỗi cập nhật thông tin khách: ' + error.message);
+        return;
+      }
+
+      activeCustomerKey = makeCustomerKey(newName, newContact, newType);
+      App.toast('Đã cập nhật thông tin khách hàng');
+      await load();
+    });
+  }
+
+  if (quickAddForm) {
+    quickAddForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const product_id = qaProductEl?.value;
+      const product = getProductById(product_id);
+      if (!product) {
+        App.toast('Vui lòng chọn sản phẩm');
+        return;
+      }
+
+      const customer_name = (editNameEl?.value || '').trim();
+      const customer_contact = (editContactEl?.value || '').trim();
+      const customer_type = editTypeEl?.value || 'retail';
+
+      const payload = {
+        product_id,
+        customer_name,
+        customer_contact,
+        customer_type,
+        quantity_sold: parseInt(qaQtyEl?.value, 10) || 1,
+        unit_selling_price: getUnitPrice(product_id, customer_type),
+        unit_cost_snapshot: product.currentCost || 0,
+        sold_at: qaDateEl?.value || todayISO,
+        note: (qaNoteEl?.value || '').trim(),
+        is_paid: false,
+        deposit_amount: 0
+      };
+
+      const { error } = await db.from('sales').insert([payload]);
+      if (error) {
+        alert('Không thêm được sản phẩm: ' + error.message);
+        return;
+      }
+
+      if (qaQtyEl) qaQtyEl.value = '';
+      if (qaNoteEl) qaNoteEl.value = '';
+      App.toast(`Đã thêm ${payload.quantity_sold} ${product.name}`);
+      await load();
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!saleItemRowsEl || !saleSubmitBtn) return;
+
+      const customer_name = (customerNameInput?.value || '').trim();
+      const customer_contact = (customerContactInput?.value || '').trim();
+      const customer_type = customerTypeEl?.value || 'retail';
+      const sold_at = dateInput?.value || todayISO;
+      const note = (noteInput?.value || '').trim();
+
+      const payloads = [];
+      saleItemRowsEl.querySelectorAll('.sale-item-row').forEach((row) => {
+        const product_id = row.querySelector('.sale-row-product').value;
+        const quantity_sold = parseInt(row.querySelector('.sale-row-qty').value, 10) || 0;
+        const product = getProductById(product_id);
+        if (product && quantity_sold > 0) {
+          payloads.push({
+            product_id,
+            customer_name,
+            customer_contact,
+            customer_type,
+            quantity_sold,
+            unit_selling_price: getUnitPrice(product_id, customer_type),
+            unit_cost_snapshot: product.currentCost || 0,
+            sold_at,
+            note,
+            is_paid: false,
+            deposit_amount: 0
+          });
+        }
+      });
+
+      if (payloads.length === 0) {
+        App.toast('Vui lòng chọn ít nhất 1 sản phẩm');
+        return;
+      }
+
+      saleSubmitBtn.disabled = true;
+      saleSubmitBtn.textContent = 'Đang lưu...';
+
+      const { error } = await db.from('sales').insert(payloads);
+      saleSubmitBtn.disabled = false;
+      saleSubmitBtn.textContent = '+ Ghi nhận';
+
+      if (error) {
+        alert('Không lưu được đơn hàng. Chi tiết lỗi: ' + error.message);
+        return;
+      }
+
+      if (noteInput) noteInput.value = '';
+      saleItemRowsEl.innerHTML = '';
+      addSaleItemRow();
+      App.toast(`Đã ghi nhận ${payloads.length} sản phẩm cho ${customer_name || 'Khách lẻ'}`);
+      await load();
+    });
   }
 
   async function remove(id) {
@@ -205,5 +802,61 @@ window.SalesPage = (() => {
     await load();
   }
 
-  return { load, startEdit, cancelEdit, saveEdit, remove };
+  const custDeleteBtn = document.getElementById('cust-delete-btn');
+  if (custDeleteBtn) {
+    custDeleteBtn.addEventListener('click', async () => {
+      const custSales = getActiveCustomerSales();
+      if (!custSales.length) return;
+
+      const custName = (editNameEl?.value || '').trim() || 'Khách lẻ (không tên)';
+      if (!confirm(`Xóa khách "${custName}" cùng toàn bộ ${custSales.length} dòng sản phẩm đã đặt?`)) return;
+
+      const ids = custSales.map((s) => s.id);
+      const { error } = await db.from('sales').delete().in('id', ids);
+      if (error) {
+        alert('Lỗi xóa khách hàng: ' + error.message);
+        return;
+      }
+
+      App.toast(`Đã xóa khách "${custName}"`);
+      closeCustomerModal();
+      await load();
+    });
+  }
+
+  const custCloseBtn = document.getElementById('cust-modal-close');
+  if (custCloseBtn) custCloseBtn.addEventListener('click', closeCustomerModal);
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeCustomerModal();
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) closeCustomerModal();
+  });
+
+  if (viewSwitcherEl) {
+    viewSwitcherEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.view-btn');
+      if (!btn) return;
+      viewMode = btn.dataset.view;
+      viewSwitcherEl.querySelectorAll('.view-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      render();
+    });
+  }
+
+  if (searchInput) searchInput.addEventListener('input', render);
+
+  return {
+    load,
+    openCustomerModal,
+    fillQuickAddDate,
+    onModalRowProductChange,
+    updateModalRowTotal,
+    saveModalRow,
+    toggleBatchPaid,
+    saveBatchDeposit,
+    remove
+  };
 })();
