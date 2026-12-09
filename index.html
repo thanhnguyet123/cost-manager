@@ -274,61 +274,69 @@
           <div class="panel-header">
             <div>
               <h2>Ghi nhận bán hàng</h2>
-              <p class="muted">Chọn sản phẩm và loại khách (lẻ/sỉ), giá bán sẽ tự động lấy từ trang Tính Cost SP.</p>
+              <p class="muted">Chọn sản phẩm và loại khách (lẻ/sỉ). Bấm trực tiếp vào dòng đơn hàng để sửa.</p>
             </div>
           </div>
 
-          <form id="add-sale-form" class="card inline-form">
-            <div class="field grow-2">
-              <label for="sale-product">Sản phẩm *</label>
-              <select id="sale-product" required>
-                <option value="">-- Chọn sản phẩm --</option>
-              </select>
+          <form id="add-sale-form" class="card sale-form-card">
+            <div class="sale-customer-grid">
+              <div class="field">
+                <label for="sale-customer-name">Tên khách hàng</label>
+                <input type="text" id="sale-customer-name" list="sales-customers-datalist" autocomplete="off" placeholder="VD: Chị Lan">
+                <datalist id="sales-customers-datalist"></datalist>
+              </div>
+              <div class="field">
+                <label for="sale-customer-contact">SĐT / Zalo / Ký hiệu</label>
+                <input type="text" id="sale-customer-contact" autocomplete="off" placeholder="Phân biệt trùng tên">
+              </div>
+              <div class="field">
+                <label for="sale-customer-type">Loại khách *</label>
+                <select id="sale-customer-type" required>
+                  <option value="retail">Khách lẻ</option>
+                  <option value="wholesale">Khách sỉ</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sale-date">Ngày bán</label>
+                <input type="date" id="sale-date" required>
+              </div>
+              <div class="field">
+                <label for="sale-note">Ghi chú</label>
+                <input type="text" id="sale-note" placeholder="Tùy chọn">
+              </div>
             </div>
-            <div class="field w-price">
-              <label for="sale-customer-type">Loại khách *</label>
-              <select id="sale-customer-type" required>
-                <option value="retail">Khách lẻ</option>
-                <option value="wholesale">Khách sỉ</option>
-              </select>
-            </div>
-            <div class="field w-qty">
-              <label for="sale-qty">Số lượng *</label>
-              <input type="number" id="sale-qty" min="1" step="1" placeholder="1" required class="num">
-            </div>
-            <div class="field w-date">
-              <label for="sale-date">Ngày bán</label>
-              <input type="date" id="sale-date" required>
-            </div>
-            <div class="field grow-1">
-              <label for="sale-note">Ghi chú</label>
-              <input type="text" id="sale-note" placeholder="Tùy chọn">
-            </div>
-            <div class="field field-btn">
-              <label>&nbsp;</label>
-              <button type="submit" class="btn btn-primary">+ Ghi nhận</button>
+
+            <div class="sale-items-box">
+              <div class="recipe-header">
+                <span class="recipe-label">Danh sách sản phẩm đặt mua</span>
+                <button type="button" id="add-sale-item-btn" class="btn btn-ghost btn-sm">+ Thêm sản phẩm</button>
+              </div>
+
+              <div id="sale-item-rows"></div>
+
+              <div class="cost-footer" style="margin-top: 12px;">
+                <div>
+                  <span class="muted">Tổng tiền đơn:</span>
+                  <strong id="sale-live-total" class="live-cost num">0 đ</strong>
+                </div>
+                <button type="submit" id="sale-submit-btn" class="btn btn-primary">+ Ghi nhận</button>
+              </div>
             </div>
           </form>
 
-          <div class="card table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th class="col-date">Ngày</th>
-                  <th>Sản phẩm</th>
-                  <th class="col-unit">Loại khách</th>
-                  <th class="num col-qty">SL bán</th>
-                  <th class="num col-price">Giá bán</th>
-                  <th class="num col-price">Cost lúc bán</th>
-                  <th class="num col-total">Thành tiền</th>
-                  <th>Ghi chú</th>
-                  <th class="col-actions">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody id="sales-tbody">
-                <tr><td colspan="9" class="empty-cell">Đang tải dữ liệu...</td></tr>
-              </tbody>
-            </table>
+          <div class="toolbar sales-toolbar">
+            <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:240px;">
+              <input type="search" id="sale-search" class="search-input" placeholder="Tìm tên khách, SĐT/Zalo, sản phẩm, ngày...">
+              <span id="sale-status" class="muted"></span>
+            </div>
+            <div class="view-switcher" id="sales-view-switcher">
+              <button type="button" class="view-btn active" data-view="customer">Theo từng khách</button>
+              <button type="button" class="view-btn" data-view="batch">Theo đợt (Ngày)</button>
+            </div>
+          </div>
+
+          <div id="sales-view-container" class="sales-group-list">
+            <div class="card empty-cell">Đang tải dữ liệu...</div>
           </div>
         </section>
 
@@ -440,6 +448,65 @@
     </div>
   </div>
 
+  <!-- Modal chi tiết khách hàng -->
+  <div id="customer-detail-modal" class="modal-overlay hidden">
+    <div class="modal-box customer-modal-box">
+      <div class="modal-header">
+        <div>
+          <h3 id="cust-modal-title">Chi tiết khách hàng</h3>
+          <span id="cust-modal-summary" class="muted" style="font-size:13px;"></span>
+        </div>
+        <button type="button" id="cust-modal-close" class="modal-close" title="Đóng">&times;</button>
+      </div>
+
+      <!-- 1. Sửa tên khách, SĐT/Zalo & Loại khách -->
+      <form id="cust-rename-form" class="customer-edit-bar">
+        <div class="field">
+          <label for="cust-edit-name">Tên khách hàng</label>
+          <input type="text" id="cust-edit-name" placeholder="Tên khách">
+        </div>
+        <div class="field">
+          <label for="cust-edit-contact">SĐT / Zalo / Ký hiệu</label>
+          <input type="text" id="cust-edit-contact" placeholder="Phân biệt trùng tên">
+        </div>
+        <div class="field">
+          <label for="cust-edit-type">Loại khách</label>
+          <select id="cust-edit-type">
+            <option value="retail">Khách lẻ</option>
+            <option value="wholesale">Khách sỉ</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Lưu thông tin</button>
+      </form>
+
+      <!-- 2. Thêm sản phẩm cho khách ngay trong tab -->
+      <form id="cust-quick-add-form" class="quick-add-box">
+        <div style="font-weight:600; font-size:13px; margin-bottom:8px;">+ Thêm sản phẩm cho khách này</div>
+        <div class="quick-add-grid">
+          <div class="field">
+            <label for="qa-product">Sản phẩm *</label>
+            <select id="qa-product" required></select>
+          </div>
+          <div class="field">
+            <label for="qa-qty">SL *</label>
+            <input type="number" id="qa-qty" min="1" step="1" placeholder="1" required class="num">
+          </div>
+          <div class="field">
+            <label for="qa-date">Ngày (Đợt) *</label>
+            <input type="date" id="qa-date" required>
+          </div>
+          <div class="field">
+            <label for="qa-note">Ghi chú</label>
+            <input type="text" id="qa-note" placeholder="Tùy chọn">
+          </div>
+          <button type="submit" class="btn btn-primary">+ Thêm</button>
+        </div>
+      </form>
+
+      <!-- 3. Danh sách đợt & sản phẩm (sửa trực tiếp trên từng dòng) -->
+      <div id="cust-modal-batches" class="sales-group-list"></div>
+    </div>
+  </div>
   <div id="toast" class="toast hidden"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

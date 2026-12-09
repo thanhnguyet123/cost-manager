@@ -775,3 +775,291 @@ select:focus {
     height: 220px;
   }
 }
+/* Trang Bán hàng: Chế độ xem & Khung nhóm */
+.sales-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.view-switcher {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.view-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.view-btn.active {
+  background: var(--primary, #111827);
+  color: #fff;
+}
+
+.sales-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.group-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.group-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.group-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.group-total {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.batch-subbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 16px;
+  background: rgba(0, 0, 0, 0.02);
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.modal-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .modal-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+/* Modal chi tiết khách hàng & sổ xuống sửa từng dòng */
+.customer-modal-box {
+  max-width: 820px;
+}
+
+.customer-edit-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.quick-add-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.quick-add-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 80px 140px 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.expand-edit-row td {
+  background: var(--bg);
+  padding: 12px 14px !important;
+  border-bottom: 2px solid var(--border);
+}
+
+.expand-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.expand-edit-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.clickable-name {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.clickable-name:hover {
+  color: var(--primary, #2563eb);
+}
+
+@media (max-width: 720px) {
+  .customer-edit-bar,
+  .quick-add-grid,
+  .expand-edit-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* Form Bán hàng nhiều sản phẩm */
+.sale-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sale-customer-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1.2fr 1fr 1fr 1.2fr;
+  gap: 10px;
+}
+
+.sale-items-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.sale-item-row {
+  display: grid;
+  grid-template-columns: 2fr 90px 110px 110px 120px auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.sale-item-row:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 768px) {
+  .sale-customer-grid,
+  .sale-item-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* Nhãn loại khách (Sỉ / Lẻ) */
+.badge-wholesale {
+  background: #e0f2fe;
+  color: #0369a1;
+  border-color: #bae6fd;
+  font-weight: 600;
+}
+
+.badge-retail {
+  background: #f3f4f6;
+  color: #374151;
+  border-color: #e5e7eb;
+  font-weight: 500;
+}
+
+/* Modal chi tiết khách thiết kế mới (sửa trực tiếp trên dòng) */
+.customer-modal-box {
+  max-width: 900px;
+}
+
+.customer-edit-bar {
+  display: grid;
+  grid-template-columns: 1.4fr 1.2fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.quick-add-grid {
+  display: grid;
+  grid-template-columns: 2fr 80px 140px 1.2fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.modal-edit-table td {
+  padding: 6px 8px !important;
+  vertical-align: middle;
+}
+
+.modal-edit-table .table-input {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 13px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 4px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.modal-edit-table .table-input:hover {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.modal-edit-table .table-input:focus {
+  border-color: var(--primary, #2563eb);
+  background: var(--surface);
+  outline: none;
+}
+
+.modal-row-actions {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .customer-edit-bar,
+  .quick-add-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
