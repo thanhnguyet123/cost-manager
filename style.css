@@ -954,13 +954,15 @@ select:focus {
 .sale-form-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
+  padding: 18px;
+  margin-bottom: 16px;
 }
 
 .sale-customer-grid {
   display: grid;
   grid-template-columns: 1.5fr 1.2fr 1fr 1fr 1.2fr;
-  gap: 10px;
+  gap: 12px;
 }
 
 .sale-items-box {

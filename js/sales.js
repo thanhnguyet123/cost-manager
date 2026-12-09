@@ -54,8 +54,10 @@ window.SalesPage = (() => {
     }
   });
 
-  function makeCustomerKey(name, contact) {
-    return `${(name || '').trim().toLowerCase()}||${(contact || '').trim().toLowerCase()}`;
+  // Gom nhóm theo Tên + SĐT/Zalo + Loại khách (tách riêng Khách lẻ và Khách sỉ)
+  function makeCustomerKey(name, contact, customerType) {
+    const type = customerType === 'wholesale' ? 'wholesale' : 'retail';
+    return `${(name || '').trim().toLowerCase()}||${(contact || '').trim().toLowerCase()}||${type}`;
   }
 
   function formatDateVN(isoDate) {
@@ -256,14 +258,14 @@ window.SalesPage = (() => {
     }
   }
 
-  // CHẾ ĐỘ 1: Gom theo từng khách (Loại khách hiển thị ngay cạnh tên, bỏ cột Loại ở dưới)
+  // CHẾ ĐỘ 1: Gom theo từng khách (tách riêng Khách lẻ / Khách sỉ)
   function renderByCustomer(list) {
     const customerMap = new Map();
 
     list.forEach((s) => {
       const rawName = (s.customer_name || '').trim();
       const rawContact = (s.customer_contact || '').trim();
-      const key = makeCustomerKey(rawName, rawContact);
+      const key = makeCustomerKey(rawName, rawContact, s.customer_type);
 
       if (!customerMap.has(key)) {
         customerMap.set(key, {
@@ -387,7 +389,7 @@ window.SalesPage = (() => {
           ? '<span class="badge badge-wholesale" style="margin-left:6px;">Sỉ</span>'
           : '<span class="badge badge-retail" style="margin-left:6px;">Lẻ</span>';
         const displayCost = getDisplayCost(s);
-        const encodedKey = encodeURIComponent(makeCustomerKey(s.customer_name, s.customer_contact));
+        const encodedKey = encodeURIComponent(makeCustomerKey(s.customer_name, s.customer_contact, s.customer_type));
         const custHtml = `<div><strong class="clickable-name">${App.escapeHtml(s.customer_name || 'Khách lẻ')}</strong>${typeBadge}</div>` +
           (s.customer_contact ? `<div class="muted" style="font-size:12px;">${App.escapeHtml(s.customer_contact)}</div>` : '');
 
@@ -434,7 +436,7 @@ window.SalesPage = (() => {
     }).join('');
   }
 
-  // ==================== MODAL CHI TIẾT KHÁCH HÀNG (SỬA TRỰC TIẾP GỌN GÀNG) ====================
+  // ==================== MODAL CHI TIẾT KHÁCH HÀNG ====================
   function openCustomerModal(encodedKey) {
     activeCustomerKey = decodeURIComponent(encodedKey);
     renderCustomerModal();
@@ -448,7 +450,7 @@ window.SalesPage = (() => {
 
   function getActiveCustomerSales() {
     if (!activeCustomerKey) return [];
-    return sales.filter((s) => makeCustomerKey(s.customer_name, s.customer_contact) === activeCustomerKey);
+    return sales.filter((s) => makeCustomerKey(s.customer_name, s.customer_contact, s.customer_type) === activeCustomerKey);
   }
 
   function renderCustomerModal() {
@@ -622,7 +624,7 @@ window.SalesPage = (() => {
       return;
     }
 
-    activeCustomerKey = makeCustomerKey(newName, newContact);
+    activeCustomerKey = makeCustomerKey(newName, newContact, newType);
     App.toast('Đã cập nhật thông tin khách hàng');
     await load();
   });
@@ -732,6 +734,25 @@ window.SalesPage = (() => {
 
   // Sự kiện đóng Modal & chuyển chế độ xem
   document.getElementById('cust-modal-close').addEventListener('click', closeCustomerModal);
+  // Xóa toàn bộ đơn hàng của khách đang mở trong Modal
+  document.getElementById('cust-delete-btn').addEventListener('click', async () => {
+    const custSales = getActiveCustomerSales();
+    if (!custSales.length) return;
+
+    const custName = editNameEl.value.trim() || 'Khách lẻ (không tên)';
+    if (!confirm(`Xóa khách "${custName}" cùng toàn bộ ${custSales.length} dòng sản phẩm đã đặt?`)) return;
+
+    const ids = custSales.map((s) => s.id);
+    const { error } = await db.from('sales').delete().in('id', ids);
+    if (error) {
+      alert('Lỗi xóa khách hàng: ' + error.message);
+      return;
+    }
+
+    App.toast(`Đã xóa khách "${custName}"`);
+    closeCustomerModal();
+    await load();
+  });
   modal.addEventListener('click', (e) => {
     if (e.target === modal) closeCustomerModal();
   });
