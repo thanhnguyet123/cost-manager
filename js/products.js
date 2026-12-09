@@ -88,7 +88,7 @@ window.ProductsPage = (() => {
     return materials.find((m) => m.name.toLowerCase() === clean) || null;
   }
 
-  function addRecipeRow(containerEl, liveCostEl, materialId = '', qty = 1) {
+  function addRecipeRow(containerEl, liveCostEl, materialId = '', qty = '') {
     const mat = materials.find((m) => m.id === materialId);
     const initialName = mat ? mat.name : '';
 
