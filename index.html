@@ -72,7 +72,8 @@
           <form id="add-material-form" class="card inline-form">
             <div class="field grow-2">
               <label for="mat-name">Tên nguyên liệu *</label>
-              <input type="text" id="mat-name" required placeholder="VD: Kẽm nhung, Ribbon...">
+              <input type="text" id="mat-name" list="materials-name-datalist" autocomplete="off" required placeholder="VD: Kẽm nhung, Ribbon...">
+              <datalist id="materials-name-datalist"></datalist>
             </div>
             <div class="field w-unit">
               <label for="mat-unit">Đơn vị</label>

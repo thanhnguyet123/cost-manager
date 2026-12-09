@@ -7,6 +7,7 @@ window.MaterialsPage = (() => {
   const countEl = document.getElementById('mat-count');
   const totalEl = document.getElementById('mat-total-value');
   const statusEl = document.getElementById('mat-status');
+  const datalistEl = document.getElementById('materials-name-datalist');
 
   async function load() {
     const { data, error } = await db
@@ -20,16 +21,24 @@ window.MaterialsPage = (() => {
     }
 
     materials = data || [];
+    renderDatalist();
     render();
+  }
+
+  function renderDatalist() {
+    if (!datalistEl) return;
+    datalistEl.innerHTML = materials
+      .map((m) => `<option value="${App.escapeHtml(m.name)}"></option>`)
+      .join('');
   }
 
   function render() {
     const keyword = searchInput.value.trim().toLowerCase();
     const filtered = keyword
       ? materials.filter((m) =>
-          m.name.toLowerCase().includes(keyword) ||
-          (m.note || '').toLowerCase().includes(keyword)
-        )
+        m.name.toLowerCase().includes(keyword) ||
+        (m.note || '').toLowerCase().includes(keyword)
+      )
       : materials;
 
     countEl.textContent = materials.length;
@@ -88,11 +97,16 @@ window.MaterialsPage = (() => {
     }
   }
 
-  // Đồng bộ đơn giá lẻ = Giá nhập / SL mua (không tự thêm ghi chú)
+  // Đồng bộ đơn giá lẻ = Tổng thành tiền / Tổng SL mua (không tự thêm ghi chú)
+  // Đồng bộ đơn giá lẻ = Tổng thành tiền / Tổng SL mua (riêng Kẽm cố định 170đ / sợi)
   async function syncToUnitCost(name, unit, unit_price, purchased_qty) {
-    const calculatedUnitCost = purchased_qty > 0
-      ? Math.round(unit_price / purchased_qty)
-      : unit_price;
+    const isKem = name.trim().toLowerCase() === 'kẽm';
+
+    const calculatedUnitCost = isKem
+      ? 170
+      : (purchased_qty > 0 ? Math.round(unit_price / purchased_qty) : unit_price);
+
+    const retailUnit = isKem ? 'sợi' : (unit || 'cái');
 
     const { data: existing } = await db
       .from('material_costs')
@@ -102,13 +116,14 @@ window.MaterialsPage = (() => {
 
     if (existing && existing.length > 0) {
       await db.from('material_costs').update({
+        unit: retailUnit,
         unit_cost: calculatedUnitCost,
         updated_at: new Date().toISOString()
       }).eq('id', existing[0].id);
     } else {
       await db.from('material_costs').insert([{
         name,
-        unit: unit || 'cái',
+        unit: retailUnit,
         unit_cost: calculatedUnitCost,
         note: ''
       }]);
@@ -117,6 +132,7 @@ window.MaterialsPage = (() => {
     return calculatedUnitCost;
   }
 
+  // Thêm nguyên liệu mới hoặc cộng dồn nếu tên đã tồn tại
   document.getElementById('add-material-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = document.getElementById('mat-name').value.trim();
@@ -127,21 +143,51 @@ window.MaterialsPage = (() => {
 
     if (!name) return;
 
-    const { error } = await db
-      .from('materials')
-      .insert([{ name, unit, unit_price, purchased_qty, note }]);
+    const existingMat = materials.find(
+      (m) => m.name.trim().toLowerCase() === name.toLowerCase()
+    );
 
-    if (error) {
-      App.toast('Lỗi khi thêm: ' + error.message);
-      return;
+    if (existingMat) {
+      const newTotalPrice = (Number(existingMat.unit_price) || 0) + unit_price;
+      const newTotalQty = (Number(existingMat.purchased_qty) || 0) + purchased_qty;
+      const newNote = note
+        ? (existingMat.note ? `${existingMat.note}; ${note}` : note)
+        : existingMat.note;
+
+      const { error } = await db
+        .from('materials')
+        .update({
+          unit_price: newTotalPrice,
+          purchased_qty: newTotalQty,
+          note: newNote,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', existingMat.id);
+
+      if (error) {
+        App.toast('Lỗi khi cộng dồn: ' + error.message);
+        return;
+      }
+
+      const unitCost = await syncToUnitCost(existingMat.name, existingMat.unit, newTotalPrice, newTotalQty);
+      App.toast(`Đã cộng dồn "${existingMat.name}" (Tổng: ${App.formatVND(newTotalPrice)} / ${App.formatNumber(newTotalQty)} — Đơn giá lẻ: ${App.formatVND(unitCost)})`);
+    } else {
+      const { error } = await db
+        .from('materials')
+        .insert([{ name, unit, unit_price, purchased_qty, note }]);
+
+      if (error) {
+        App.toast('Lỗi khi thêm: ' + error.message);
+        return;
+      }
+
+      const unitCost = await syncToUnitCost(name, unit, unit_price, purchased_qty);
+      App.toast(`Đã thêm "${name}" (Đơn giá lẻ: ${App.formatVND(unitCost)})`);
     }
-
-    const unitCost = await syncToUnitCost(name, unit, unit_price, purchased_qty);
 
     e.target.reset();
     document.getElementById('mat-unit').value = 'cái';
     document.getElementById('mat-name').focus();
-    App.toast(`Đã thêm "${name}" (Đơn giá lẻ: ${App.formatVND(unitCost)})`);
     await load();
   });
 
