@@ -2,21 +2,37 @@ window.ProductsPage = (() => {
   let materials = [];
   let products = [];
   let editingProductId = null;
-  let currentImageUrl = '';
+  let editingImageUrl = '';
 
-  const form = document.getElementById('product-form');
-  const formTitle = document.getElementById('prod-form-title');
-  const cancelEditBtn = document.getElementById('prod-cancel-edit');
-  const submitBtn = document.getElementById('prod-submit-btn');
-  const nameInput = document.getElementById('prod-name');
-  const priceInput = document.getElementById('prod-selling-price');
-  const wholesaleInput = document.getElementById('prod-wholesale-price');
-  const imageInput = document.getElementById('prod-image');
-  const imgPreview = document.getElementById('prod-img-preview');
-  const imgPlaceholder = document.getElementById('prod-img-placeholder');
-  const datalistEl = document.getElementById('material-costs-datalist');
-  const recipeRowsEl = document.getElementById('recipe-rows');
-  const liveCostEl = document.getElementById('prod-live-cost');
+  // Form thêm mới
+  const addForm = document.getElementById('product-form');
+  const addSubmitBtn = document.getElementById('prod-submit-btn');
+  const addNameInput = document.getElementById('prod-name');
+  const addPriceInput = document.getElementById('prod-selling-price');
+  const addWholesaleInput = document.getElementById('prod-wholesale-price');
+  const addImageInput = document.getElementById('prod-image');
+  const addImgPreview = document.getElementById('prod-img-preview');
+  const addImgPlaceholder = document.getElementById('prod-img-placeholder');
+  const addRecipeRowsEl = document.getElementById('recipe-rows');
+  const addLiveCostEl = document.getElementById('prod-live-cost');
+
+  // Modal sửa sản phẩm
+  const modal = document.getElementById('edit-product-modal');
+  const modalTitle = document.getElementById('edit-modal-title');
+  const editForm = document.getElementById('edit-product-form');
+  const editSubmitBtn = document.getElementById('edit-prod-submit-btn');
+  const editNameInput = document.getElementById('edit-prod-name');
+  const editPriceInput = document.getElementById('edit-prod-selling-price');
+  const editWholesaleInput = document.getElementById('edit-prod-wholesale-price');
+  const editImageInput = document.getElementById('edit-prod-image');
+  const editImgPreview = document.getElementById('edit-prod-img-preview');
+  const editImgPlaceholder = document.getElementById('edit-prod-img-placeholder');
+  const editRecipeRowsEl = document.getElementById('edit-recipe-rows');
+  const editLiveCostEl = document.getElementById('edit-prod-live-cost');
+
+  // Chung
+  const matDatalistEl = document.getElementById('material-costs-datalist');
+  const prodDatalistEl = document.getElementById('products-name-datalist');
   const tbody = document.getElementById('products-tbody');
   const searchInput = document.getElementById('prod-search');
 
@@ -36,21 +52,28 @@ window.ProductsPage = (() => {
     materials = matRes.data || [];
     products = prodRes.data || [];
 
-    renderDatalist();
+    renderDatalists();
 
-    if (recipeRowsEl.children.length === 0) {
-      addRecipeRow();
+    if (addRecipeRowsEl.children.length === 0) {
+      addRecipeRow(addRecipeRowsEl, addLiveCostEl);
     } else {
-      updateLiveCost();
+      updateLiveCost(addRecipeRowsEl, addLiveCostEl);
     }
 
     renderTable();
   }
 
-  function renderDatalist() {
-    datalistEl.innerHTML = materials.map((m) =>
-      `<option value="${App.escapeHtml(m.name)}">${App.formatVND(m.unit_cost)} / ${App.escapeHtml(m.unit || 'cái')}</option>`
-    ).join('');
+  function renderDatalists() {
+    if (matDatalistEl) {
+      matDatalistEl.innerHTML = materials.map((m) =>
+        `<option value="${App.escapeHtml(m.name)}">${App.formatVND(m.unit_cost)} / ${App.escapeHtml(m.unit || 'cái')}</option>`
+      ).join('');
+    }
+    if (prodDatalistEl) {
+      prodDatalistEl.innerHTML = products.map((p) =>
+        `<option value="${App.escapeHtml(p.name)}"></option>`
+      ).join('');
+    }
   }
 
   function getMaterialMap() {
@@ -65,7 +88,7 @@ window.ProductsPage = (() => {
     return materials.find((m) => m.name.toLowerCase() === clean) || null;
   }
 
-  function addRecipeRow(materialId = '', qty = 1) {
+  function addRecipeRow(containerEl, liveCostEl, materialId = '', qty = 1) {
     const mat = materials.find((m) => m.id === materialId);
     const initialName = mat ? mat.name : '';
 
@@ -79,22 +102,22 @@ window.ProductsPage = (() => {
       <button type="button" class="btn btn-danger btn-sm remove-row-btn" title="Xóa dòng">X</button>
     `;
 
-    row.querySelector('.recipe-input').addEventListener('input', updateLiveCost);
-    row.querySelector('.recipe-qty').addEventListener('input', updateLiveCost);
+    row.querySelector('.recipe-input').addEventListener('input', () => updateLiveCost(containerEl, liveCostEl));
+    row.querySelector('.recipe-qty').addEventListener('input', () => updateLiveCost(containerEl, liveCostEl));
     row.querySelector('.remove-row-btn').addEventListener('click', () => {
       row.remove();
-      if (recipeRowsEl.children.length === 0) addRecipeRow();
-      updateLiveCost();
+      if (containerEl.children.length === 0) addRecipeRow(containerEl, liveCostEl);
+      updateLiveCost(containerEl, liveCostEl);
     });
 
-    recipeRowsEl.appendChild(row);
-    updateLiveCost();
+    containerEl.appendChild(row);
+    updateLiveCost(containerEl, liveCostEl);
   }
 
-  function updateLiveCost() {
+  function updateLiveCost(containerEl, liveCostEl) {
     let total = 0;
 
-    recipeRowsEl.querySelectorAll('.recipe-row').forEach((row) => {
+    containerEl.querySelectorAll('.recipe-row').forEach((row) => {
       const matName = row.querySelector('.recipe-input').value;
       const qty = Number(row.querySelector('.recipe-qty').value) || 0;
       const mat = findMaterialByName(matName);
@@ -107,6 +130,25 @@ window.ProductsPage = (() => {
     });
 
     liveCostEl.textContent = App.formatVND(total);
+  }
+
+  function collectRecipeItems(containerEl) {
+    const items = [];
+    let hasUnmatched = false;
+
+    containerEl.querySelectorAll('.recipe-row').forEach((row) => {
+      const matName = row.querySelector('.recipe-input').value.trim();
+      const quantity = Number(row.querySelector('.recipe-qty').value) || 0;
+      if (!matName) return;
+      const mat = findMaterialByName(matName);
+      if (!mat) {
+        hasUnmatched = true;
+      } else if (quantity > 0) {
+        items.push({ material_id: mat.id, quantity });
+      }
+    });
+
+    return { items, hasUnmatched };
   }
 
   function calcProductCost(product, matMap) {
@@ -145,7 +187,7 @@ window.ProductsPage = (() => {
         : '<div class="thumb-empty">Trống</div>';
 
       return `
-        <tr>
+        <tr class="clickable-row" onclick="ProductsPage.startEdit('${p.id}')" title="Bấm vào hàng để sửa">
           <td class="col-img">${thumbHtml}</td>
           <td><strong>${App.escapeHtml(p.name)}</strong></td>
           <td class="recipe-summary">${recipeText || 'Chưa có nguyên liệu'}</td>
@@ -155,8 +197,7 @@ window.ProductsPage = (() => {
           <td class="num ${retailProfit < 0 ? 'error-text' : 'accent-text'}">${App.formatVND(retailProfit)}</td>
           <td class="num ${wholesaleProfit < 0 ? 'error-text' : 'accent-text'}">${App.formatVND(wholesaleProfit)}</td>
           <td class="col-actions">
-            <button class="btn btn-ghost btn-sm" onclick="ProductsPage.startEdit('${p.id}')">Sửa</button>
-            <button class="btn btn-danger btn-sm" onclick="ProductsPage.remove('${p.id}', '${App.escapeHtml(p.name)}')">Xóa</button>
+            <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); ProductsPage.remove('${p.id}', '${App.escapeHtml(p.name)}')">Xóa</button>
           </td>
         </tr>
       `;
@@ -172,20 +213,24 @@ window.ProductsPage = (() => {
     return data.publicUrl;
   }
 
-  function resetForm() {
+  function resetAddForm() {
+    addForm.reset();
+    addImgPreview.src = '';
+    addImgPreview.classList.add('hidden');
+    addImgPlaceholder.classList.remove('hidden');
+    addRecipeRowsEl.innerHTML = '';
+    addRecipeRow(addRecipeRowsEl, addLiveCostEl);
+  }
+
+  function openModal() {
+    modal.classList.remove('hidden');
+  }
+
+  function closeModal() {
     editingProductId = null;
-    currentImageUrl = '';
-    form.reset();
-    priceInput.value = '0';
-    wholesaleInput.value = '0';
-    formTitle.textContent = 'Thêm sản phẩm mới';
-    submitBtn.textContent = 'Lưu sản phẩm';
-    cancelEditBtn.classList.add('hidden');
-    imgPreview.src = '';
-    imgPreview.classList.add('hidden');
-    imgPlaceholder.classList.remove('hidden');
-    recipeRowsEl.innerHTML = '';
-    addRecipeRow();
+    editingImageUrl = '';
+    editForm.reset();
+    modal.classList.add('hidden');
   }
 
   function startEdit(id) {
@@ -193,32 +238,31 @@ window.ProductsPage = (() => {
     if (!p) return;
 
     editingProductId = p.id;
-    currentImageUrl = p.image_url || '';
-    nameInput.value = p.name;
-    priceInput.value = p.selling_price || 0;
-    wholesaleInput.value = p.wholesale_price || 0;
-    imageInput.value = '';
-    formTitle.textContent = `Đang sửa: ${p.name}`;
-    submitBtn.textContent = 'Cập nhật sản phẩm';
-    cancelEditBtn.classList.remove('hidden');
+    editingImageUrl = p.image_url || '';
+    modalTitle.textContent = `Sửa sản phẩm: ${p.name}`;
+    editNameInput.value = p.name;
+    editPriceInput.value = p.selling_price || '';
+    editWholesaleInput.value = p.wholesale_price || '';
+    editImageInput.value = '';
 
-    if (currentImageUrl) {
-      imgPreview.src = currentImageUrl;
-      imgPreview.classList.remove('hidden');
-      imgPlaceholder.classList.add('hidden');
+    if (editingImageUrl) {
+      editImgPreview.src = editingImageUrl;
+      editImgPreview.classList.remove('hidden');
+      editImgPlaceholder.classList.add('hidden');
     } else {
-      imgPreview.classList.add('hidden');
-      imgPlaceholder.classList.remove('hidden');
+      editImgPreview.src = '';
+      editImgPreview.classList.add('hidden');
+      editImgPlaceholder.classList.remove('hidden');
     }
 
-    recipeRowsEl.innerHTML = '';
+    editRecipeRowsEl.innerHTML = '';
     if (p.product_materials && p.product_materials.length > 0) {
-      p.product_materials.forEach((pm) => addRecipeRow(pm.material_id, pm.quantity));
+      p.product_materials.forEach((pm) => addRecipeRow(editRecipeRowsEl, editLiveCostEl, pm.material_id, pm.quantity));
     } else {
-      addRecipeRow();
+      addRecipeRow(editRecipeRowsEl, editLiveCostEl);
     }
 
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    openModal();
   }
 
   async function remove(id, name) {
@@ -228,92 +272,141 @@ window.ProductsPage = (() => {
       App.toast('Lỗi xóa sản phẩm: ' + error.message);
       return;
     }
-    if (editingProductId === id) resetForm();
     App.toast(`Đã xóa "${name}"`);
     await load();
   }
 
-  imageInput.addEventListener('change', () => {
-    const file = imageInput.files[0];
+  // Xem trước ảnh (form thêm & modal sửa)
+  addImageInput.addEventListener('change', () => {
+    const file = addImageInput.files[0];
     if (!file) return;
-    imgPreview.src = URL.createObjectURL(file);
-    imgPreview.classList.remove('hidden');
-    imgPlaceholder.classList.add('hidden');
+    addImgPreview.src = URL.createObjectURL(file);
+    addImgPreview.classList.remove('hidden');
+    addImgPlaceholder.classList.add('hidden');
   });
 
-  document.getElementById('add-recipe-row-btn').addEventListener('click', () => addRecipeRow());
-  cancelEditBtn.addEventListener('click', resetForm);
+  editImageInput.addEventListener('change', () => {
+    const file = editImageInput.files[0];
+    if (!file) return;
+    editImgPreview.src = URL.createObjectURL(file);
+    editImgPreview.classList.remove('hidden');
+    editImgPlaceholder.classList.add('hidden');
+  });
+
+  // Nút thêm dòng nguyên liệu
+  document.getElementById('add-recipe-row-btn').addEventListener('click', () => {
+    addRecipeRow(addRecipeRowsEl, addLiveCostEl);
+  });
+  document.getElementById('edit-add-recipe-row-btn').addEventListener('click', () => {
+    addRecipeRow(editRecipeRowsEl, editLiveCostEl);
+  });
+
+  // Đóng Modal (nút X, nút Hủy, bấm ra ngoài nền mờ, hoặc phím Esc)
+  document.getElementById('edit-modal-close').addEventListener('click', closeModal);
+  document.getElementById('edit-modal-cancel').addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+  });
+
   searchInput.addEventListener('input', renderTable);
 
-  form.addEventListener('submit', async (e) => {
+  // Submit form thêm mới
+  addForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = nameInput.value.trim();
-    const selling_price = Number(priceInput.value) || 0;
-    const wholesale_price = Number(wholesaleInput.value) || 0;
+    const name = addNameInput.value.trim();
+    const selling_price = Number(addPriceInput.value) || 0;
+    const wholesale_price = Number(addWholesaleInput.value) || 0;
     if (!name) return;
 
-    const recipeItems = [];
-    let hasUnmatched = false;
-
-    recipeRowsEl.querySelectorAll('.recipe-row').forEach((row) => {
-      const matName = row.querySelector('.recipe-input').value.trim();
-      const quantity = Number(row.querySelector('.recipe-qty').value) || 0;
-      if (!matName) return;
-      const mat = findMaterialByName(matName);
-      if (!mat) {
-        hasUnmatched = true;
-      } else if (quantity > 0) {
-        recipeItems.push({ material_id: mat.id, quantity });
-      }
-    });
-
+    const { items, hasUnmatched } = collectRecipeItems(addRecipeRowsEl);
     if (hasUnmatched) {
       App.toast('Có nguyên liệu chưa khớp với danh sách Đơn giá lẻ. Vui lòng chọn đúng tên gợi ý.');
       return;
     }
 
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Đang lưu...';
+    addSubmitBtn.disabled = true;
+    addSubmitBtn.textContent = 'Đang lưu...';
 
     try {
-      let image_url = currentImageUrl;
-      if (imageInput.files[0]) {
-        image_url = await uploadImage(imageInput.files[0]);
+      let image_url = '';
+      if (addImageInput.files[0]) {
+        image_url = await uploadImage(addImageInput.files[0]);
       }
 
-      let productId = editingProductId;
-      if (editingProductId) {
-        const { error } = await db
-          .from('products')
-          .update({ name, selling_price, wholesale_price, image_url })
-          .eq('id', editingProductId);
-        if (error) throw error;
+      const { data, error } = await db
+        .from('products')
+        .insert([{ name, selling_price, wholesale_price, image_url }])
+        .select()
+        .single();
+      if (error) throw error;
 
-        await db.from('product_materials').delete().eq('product_id', editingProductId);
-      } else {
-        const { data, error } = await db
-          .from('products')
-          .insert([{ name, selling_price, wholesale_price, image_url }])
-          .select()
-          .single();
-        if (error) throw error;
-        productId = data.id;
+      if (items.length > 0) {
+        const rows = items.map((item) => ({ ...item, product_id: data.id }));
+        const { error: pmErr } = await db.from('product_materials').insert(rows);
+        if (pmErr) throw pmErr;
       }
 
-      if (recipeItems.length > 0) {
-        const rows = recipeItems.map((item) => ({ ...item, product_id: productId }));
-        const { error } = await db.from('product_materials').insert(rows);
-        if (error) throw error;
-      }
-
-      App.toast(editingProductId ? 'Đã cập nhật sản phẩm' : `Đã thêm "${name}"`);
-      resetForm();
+      App.toast(`Đã thêm "${name}"`);
+      resetAddForm();
       await load();
     } catch (err) {
       App.toast('Lỗi lưu sản phẩm: ' + err.message);
     } finally {
-      submitBtn.disabled = false;
-      submitBtn.textContent = editingProductId ? 'Cập nhật sản phẩm' : 'Lưu sản phẩm';
+      addSubmitBtn.disabled = false;
+      addSubmitBtn.textContent = 'Lưu sản phẩm';
+    }
+  });
+
+  // Submit Modal sửa sản phẩm
+  editForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!editingProductId) return;
+
+    const name = editNameInput.value.trim();
+    const selling_price = Number(editPriceInput.value) || 0;
+    const wholesale_price = Number(editWholesaleInput.value) || 0;
+    if (!name) return;
+
+    const { items, hasUnmatched } = collectRecipeItems(editRecipeRowsEl);
+    if (hasUnmatched) {
+      App.toast('Có nguyên liệu chưa khớp với danh sách Đơn giá lẻ. Vui lòng chọn đúng tên gợi ý.');
+      return;
+    }
+
+    editSubmitBtn.disabled = true;
+    editSubmitBtn.textContent = 'Đang lưu...';
+
+    try {
+      let image_url = editingImageUrl;
+      if (editImageInput.files[0]) {
+        image_url = await uploadImage(editImageInput.files[0]);
+      }
+
+      const { error } = await db
+        .from('products')
+        .update({ name, selling_price, wholesale_price, image_url })
+        .eq('id', editingProductId);
+      if (error) throw error;
+
+      await db.from('product_materials').delete().eq('product_id', editingProductId);
+
+      if (items.length > 0) {
+        const rows = items.map((item) => ({ ...item, product_id: editingProductId }));
+        const { error: pmErr } = await db.from('product_materials').insert(rows);
+        if (pmErr) throw pmErr;
+      }
+
+      App.toast('Đã cập nhật sản phẩm');
+      closeModal();
+      await load();
+    } catch (err) {
+      App.toast('Lỗi cập nhật: ' + err.message);
+    } finally {
+      editSubmitBtn.disabled = false;
+      editSubmitBtn.textContent = 'Lưu thay đổi';
     }
   });
 
