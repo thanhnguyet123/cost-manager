@@ -41,6 +41,7 @@
           <button class="nav-item" data-tab="unit-costs">Đơn giá lẻ</button>
           <button class="nav-item" data-tab="products">Tính Cost SP</button>
           <button class="nav-item" data-tab="sales">Bán hàng</button>
+          <button class="nav-item" data-tab="production">Cần làm</button>
           <button class="nav-item" data-tab="revenue">Doanh thu</button>
         </nav>
       </div>
@@ -343,6 +344,64 @@
           </div>
         </section>
 
+        <!-- TRANG: CẦN LÀM -->
+        <section id="tab-production" class="tab-panel hidden">
+          <div class="panel-header">
+            <div>
+              <h2>Danh sách cần làm</h2>
+              <p class="muted">Tổng hợp số lượng sản phẩm cần làm từ các đơn hàng chưa thanh toán.</p>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="stat-label">Loại SP chưa xong</span>
+              <strong id="prod-q-pending-types" class="kpi-value num">0</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Tổng SL cần làm</span>
+              <strong id="prod-q-pending-qty" class="kpi-value num accent-text">0</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Tổng SL đã làm xong</span>
+              <strong id="prod-q-done-qty" class="kpi-value num">0</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Tổng SL đơn chưa TT</span>
+              <strong id="prod-q-total-qty" class="kpi-value num">0</strong>
+            </div>
+          </div>
+
+          <div class="toolbar sales-toolbar">
+            <div class="sales-search-wrap">
+              <input type="search" id="prod-q-search" class="search-input" placeholder="Tìm tên sản phẩm, tên khách...">
+            </div>
+            <div class="view-switcher" id="prod-q-filter">
+              <button type="button" class="view-btn active" data-filter="pending">Cần làm</button>
+              <button type="button" class="view-btn" data-filter="done">Đã hoàn thành</button>
+              <button type="button" class="view-btn" data-filter="all">Tất cả</button>
+            </div>
+          </div>
+
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-img">Hình</th>
+                  <th>Sản phẩm</th>
+                  <th>Chi tiết khách đặt</th>
+                  <th class="num col-qty">SL cần làm</th>
+                  <th class="num col-qty">Tổng SL</th>
+                  <th class="col-actions">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody id="production-tbody">
+                <tr><td colspan="6" class="empty-cell">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <!-- TRANG: DOANH THU -->
         <section id="tab-revenue" class="tab-panel hidden">
           <div class="panel-header">
@@ -519,5 +578,6 @@
   <script src="js/products.js"></script>
   <script src="js/sales.js"></script>
   <script src="js/revenue.js"></script>
+  <script src="js/production.js"></script>
 </body>
 </html>

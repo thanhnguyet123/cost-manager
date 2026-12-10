@@ -33,6 +33,7 @@ async function loadTabData(tabName) {
   if (tabName === 'products' && window.ProductsPage) await window.ProductsPage.load();
   if (tabName === 'sales' && window.SalesPage) await window.SalesPage.load();
   if (tabName === 'revenue' && window.RevenuePage) await window.RevenuePage.load();
+  if (tabName === 'production' && window.ProductionPage) await window.ProductionPage.load();
 }
 
 async function initAuth() {
