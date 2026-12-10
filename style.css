@@ -331,8 +331,8 @@ select:focus {
 }
 
 .img-preview-box {
-    width: 84px;
-    height: 60px;
+    width: 100px;
+    height: 80px;
     border: 1px dashed var(--border-strong);
     border-radius: var(--radius);
     display: flex;
@@ -538,7 +538,13 @@ select:focus {
 }
 
 .col-img {
-    width: 64px;
+    width: 96px;
+}
+.thumb,
+.thumb-empty {
+    width: 200px;
+    height: 200px;
+    border-radius: 6px;
 }
 
 .col-date {
@@ -991,4 +997,22 @@ select:focus {
 
 .rev-filter-item {
     min-width: 190px;
+}
+
+/* Phóng to ảnh xem trước trong modal Sửa sản phẩm */
+#edit-product-modal .prod-top-grid {
+    grid-template-columns: 1.6fr 1fr 1fr 1.2fr 200px;
+    align-items: end;
+}
+
+#edit-product-modal .img-preview-box {
+    width: 200px;
+    height: 200px;
+    border-radius: 8px;
+}
+
+#edit-product-modal .img-preview-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
