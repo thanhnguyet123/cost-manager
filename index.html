@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sổ Tính Cost & Doanh Thu</title>
   <link rel="stylesheet" href="style.css?v=2">
 </head>
+
 <body>
 
   <!-- Màn hình Đăng nhập -->
@@ -20,7 +22,8 @@
         </div>
         <div class="field">
           <label for="login-password">Mật khẩu</label>
-          <input type="password" id="login-password" required autocomplete="current-password" placeholder="Nhập mật khẩu">
+          <input type="password" id="login-password" required autocomplete="current-password"
+            placeholder="Nhập mật khẩu">
         </div>
         <p id="login-error" class="error-text hidden"></p>
         <button type="submit" id="login-btn" class="btn btn-primary btn-full">Đăng nhập</button>
@@ -34,7 +37,8 @@
       <div class="sidebar-top">
         <div class="mobile-brand-bar">
           <div class="brand">Sổ Tính Cost</div>
-          <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Mở menu điều hướng" aria-expanded="false">&#9776;</button>
+          <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Mở menu điều hướng"
+            aria-expanded="false">&#9776;</button>
         </div>
         <nav class="side-nav" id="main-tabs">
           <button class="nav-item active" data-tab="materials">Nhập hàng</button>
@@ -76,7 +80,8 @@
           <form id="add-material-form" class="card inline-form">
             <div class="field grow-2">
               <label for="mat-name">Tên nguyên liệu *</label>
-              <input type="text" id="mat-name" list="materials-name-datalist" autocomplete="off" required placeholder="VD: Kẽm nhung, Ribbon...">
+              <input type="text" id="mat-name" list="materials-name-datalist" autocomplete="off" required
+                placeholder="VD: Kẽm nhung, Ribbon...">
               <datalist id="materials-name-datalist"></datalist>
             </div>
             <div class="field w-unit">
@@ -102,7 +107,8 @@
           </form>
 
           <div class="toolbar">
-            <input type="search" id="mat-search" list="materials-name-datalist" class="search-input" placeholder="Tìm nhanh nguyên liệu...">
+            <input type="search" id="mat-search" list="materials-name-datalist" class="search-input"
+              placeholder="Tìm nhanh nguyên liệu...">
             <span id="mat-status" class="muted"></span>
           </div>
 
@@ -120,7 +126,9 @@
                 </tr>
               </thead>
               <tbody id="materials-tbody">
-                <tr><td colspan="7" class="empty-cell">Đang tải dữ liệu...</td></tr>
+                <tr>
+                  <td colspan="7" class="empty-cell">Đang tải dữ liệu...</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -131,7 +139,8 @@
           <div class="panel-header">
             <div>
               <h2>Đơn giá lẻ nguyên liệu</h2>
-              <p class="muted">Giá vốn tính trên 1 đơn vị lẻ (1 cọng, 1 cái...). Trang Tính Cost SP sẽ lấy giá từ bảng này.</p>
+              <p class="muted">Giá vốn tính trên 1 đơn vị lẻ (1 cọng, 1 cái...). Trang Tính Cost SP sẽ lấy giá từ bảng
+                này.</p>
             </div>
             <div class="summary-strip">
               <div class="stat-item">
@@ -144,7 +153,8 @@
           <form id="add-unit-cost-form" class="card inline-form">
             <div class="field grow-2">
               <label for="uc-name">Tên nguyên liệu *</label>
-              <input type="text" id="uc-name" list="unit-costs-name-datalist" autocomplete="off" required placeholder="VD: Kẽm, Pompom...">
+              <input type="text" id="uc-name" list="unit-costs-name-datalist" autocomplete="off" required
+                placeholder="VD: Kẽm, Pompom...">
               <datalist id="unit-costs-name-datalist"></datalist>
             </div>
             <div class="field w-unit">
@@ -166,7 +176,8 @@
           </form>
 
           <div class="toolbar">
-            <input type="search" id="uc-search" list="unit-costs-name-datalist" class="search-input" placeholder="Tìm nhanh nguyên liệu...">
+            <input type="search" id="uc-search" list="unit-costs-name-datalist" class="search-input"
+              placeholder="Tìm nhanh nguyên liệu...">
           </div>
 
           <div class="card table-wrap">
@@ -182,7 +193,9 @@
                 </tr>
               </thead>
               <tbody id="unit-costs-tbody">
-                <tr><td colspan="6" class="empty-cell">Đang tải dữ liệu...</td></tr>
+                <tr>
+                  <td colspan="6" class="empty-cell">Đang tải dữ liệu...</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -206,7 +219,8 @@
               <div class="prod-top-grid">
                 <div class="field">
                   <label for="prod-name">Tên sản phẩm *</label>
-                  <input type="text" id="prod-name" list="products-name-datalist" autocomplete="off" required placeholder="VD: Móc khóa tuần lộc (lớn)">
+                  <input type="text" id="prod-name" list="products-name-datalist" autocomplete="off" required
+                    placeholder="VD: Móc khóa tuần lộc (lớn)">
                   <datalist id="products-name-datalist"></datalist>
                 </div>
                 <div class="field">
@@ -230,7 +244,8 @@
               <div class="recipe-box">
                 <div class="recipe-header">
                   <span class="recipe-label">Định mức nguyên liệu</span>
-                  <button type="button" id="add-recipe-row-btn" class="btn btn-ghost btn-sm">+ Thêm dòng nguyên liệu</button>
+                  <button type="button" id="add-recipe-row-btn" class="btn btn-ghost btn-sm">+ Thêm dòng nguyên
+                    liệu</button>
                 </div>
 
                 <datalist id="material-costs-datalist"></datalist>
@@ -248,7 +263,8 @@
           </div>
 
           <div class="toolbar">
-            <input type="search" id="prod-search" list="products-name-datalist" class="search-input" placeholder="Tìm sản phẩm...">
+            <input type="search" id="prod-search" list="products-name-datalist" class="search-input"
+              placeholder="Tìm sản phẩm...">
           </div>
 
           <div class="card table-wrap">
@@ -267,7 +283,9 @@
                 </tr>
               </thead>
               <tbody id="products-tbody">
-                <tr><td colspan="9" class="empty-cell">Đang tải dữ liệu...</td></tr>
+                <tr>
+                  <td colspan="9" class="empty-cell">Đang tải dữ liệu...</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -286,7 +304,8 @@
             <div class="sale-customer-grid">
               <div class="field">
                 <label for="sale-customer-name">Tên khách hàng</label>
-                <input type="text" id="sale-customer-name" list="sales-customers-datalist" autocomplete="off" placeholder="VD: Chị Lan">
+                <input type="text" id="sale-customer-name" list="sales-customers-datalist" autocomplete="off"
+                  placeholder="VD: Chị Lan">
                 <datalist id="sales-customers-datalist"></datalist>
               </div>
               <div class="field">
@@ -330,7 +349,8 @@
 
           <div class="toolbar sales-toolbar">
             <div class="sales-search-wrap">
-              <input type="search" id="sale-search" class="search-input" placeholder="Tìm tên khách, SĐT/Zalo, sản phẩm, ngày...">
+              <input type="search" id="sale-search" class="search-input"
+                placeholder="Tìm tên khách, SĐT/Zalo, sản phẩm, ngày...">
               <span id="sale-status" class="muted"></span>
             </div>
             <div class="view-switcher" id="sales-view-switcher">
@@ -396,7 +416,9 @@
                 </tr>
               </thead>
               <tbody id="production-tbody">
-                <tr><td colspan="6" class="empty-cell">Đang tải dữ liệu...</td></tr>
+                <tr>
+                  <td colspan="6" class="empty-cell">Đang tải dữ liệu...</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -407,7 +429,8 @@
           <div class="panel-header">
             <div>
               <h2>Tổng hợp doanh thu</h2>
-              <p class="muted">Thống kê doanh thu, tổng vốn và lợi nhuận theo từng ngày (chỉ tính các đợt đã thanh toán).</p>
+              <p class="muted">Thống kê doanh thu, tổng vốn và lợi nhuận theo từng ngày (chỉ tính các đợt đã thanh
+                toán).</p>
             </div>
             <div class="rev-filters">
               <div class="field rev-filter-item">
@@ -486,7 +509,8 @@
         <div class="recipe-box">
           <div class="recipe-header">
             <span class="recipe-label">Định mức nguyên liệu</span>
-            <button type="button" id="edit-add-recipe-row-btn" class="btn btn-ghost btn-sm">+ Thêm dòng nguyên liệu</button>
+            <button type="button" id="edit-add-recipe-row-btn" class="btn btn-ghost btn-sm">+ Thêm dòng nguyên
+              liệu</button>
           </div>
 
           <div id="edit-recipe-rows" class="recipe-rows"></div>
@@ -578,6 +602,7 @@
   <script src="js/products.js"></script>
   <script src="js/sales.js"></script>
   <script src="js/revenue.js"></script>
-  <script src="js/production.js"></script>
+  <script src="js/production.js?v=2"></script>
 </body>
+
 </html>
