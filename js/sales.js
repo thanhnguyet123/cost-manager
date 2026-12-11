@@ -36,9 +36,44 @@ window.SalesPage = (() => {
   const qaNoteEl = document.getElementById('qa-note');
   const modalBatchesEl = document.getElementById('cust-modal-batches');
 
-  const todayISO = new Date().toISOString().split('T')[0];
-  if (dateInput) dateInput.value = todayISO;
-  if (qaDateEl) qaDateEl.value = todayISO;
+  function getTodayISO() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function syncCurrentDateInputs() {
+    const today = getTodayISO();
+    if (dateInput) dateInput.value = today;
+    if (qaDateEl) qaDateEl.value = today;
+  }
+
+  syncCurrentDateInputs();
+
+  function formatMoneyInput(value) {
+    const num = Math.round(Number(value) || 0);
+    if (num <= 0) return '';
+    return String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function parseMoneyInput(value) {
+    const digits = String(value ?? '').replace(/\D/g, '');
+    return digits ? parseInt(digits, 10) : 0;
+  }
+
+  function handleMoneyInput(inputEl) {
+    const digits = String(inputEl.value || '').replace(/\D/g, '');
+    if (!digits) {
+      inputEl.value = '';
+      return;
+    }
+    const num = parseInt(digits, 10);
+    inputEl.value = num > 0
+      ? String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+      : '0';
+  }
 
   if (customerNameInput) {
     customerNameInput.addEventListener('change', () => {
@@ -60,6 +95,20 @@ window.SalesPage = (() => {
     if (!isoDate) return '';
     const [y, m, d] = isoDate.split('-');
     return d && m && y ? `${d}/${m}/${y}` : isoDate;
+  }
+
+  function getBatchStats(batchItems) {
+    const grossTotal = batchItems.reduce(
+      (sum, i) => sum + (Number(i.unit_selling_price) || 0) * (Number(i.quantity_sold) || 0),
+      0
+    );
+    const qty = batchItems.reduce((sum, i) => sum + (Number(i.quantity_sold) || 0), 0);
+    const deposit = Math.max(0, ...batchItems.map((i) => Number(i.deposit_amount) || 0));
+    const discount = Math.max(0, ...batchItems.map((i) => Number(i.discount_amount) || 0));
+    const netTotal = Math.max(0, grossTotal - discount);
+    const remaining = Math.max(0, netTotal - deposit);
+    const isPaid = batchItems.every((i) => i.is_paid === true);
+    return { grossTotal, qty, deposit, discount, netTotal, remaining, isPaid };
   }
 
   function getProductById(productId) {
@@ -139,7 +188,20 @@ window.SalesPage = (() => {
   if (customerTypeEl) customerTypeEl.addEventListener('change', updateSaleFormTotals);
   if (addSaleItemBtn) addSaleItemBtn.addEventListener('click', () => addSaleItemRow());
 
+  async function refreshSiblingViews() {
+    const depTab = document.getElementById('tab-deposits');
+    if (depTab && !depTab.classList.contains('hidden') && window.DepositsPage) {
+      await window.DepositsPage.load();
+    }
+    const revTab = document.getElementById('tab-revenue');
+    if (revTab && !revTab.classList.contains('hidden') && window.RevenuePage) {
+      await window.RevenuePage.load();
+    }
+  }
+
   async function load() {
+    syncCurrentDateInputs();
+
     const [matRes, prodRes, saleRes] = await Promise.all([
       db.from('material_costs').select('id, unit_cost'),
       db.from('products')
@@ -214,6 +276,7 @@ window.SalesPage = (() => {
       .join('');
   }
 
+  // Giữ TẤT CẢ khách hàng (cả đã cọc và chưa cọc) ở trang Bán hàng
   function getFilteredSales() {
     const keyword = (searchInput?.value || '').trim().toLowerCase();
     if (!keyword) return sales;
@@ -241,6 +304,7 @@ window.SalesPage = (() => {
   function render() {
     if (!containerEl) return;
     const filtered = getFilteredSales();
+
     if (statusEl && searchInput) {
       statusEl.textContent = searchInput.value.trim()
         ? `Hiển thị ${filtered.length}/${sales.length} đơn`
@@ -282,10 +346,8 @@ window.SalesPage = (() => {
       }
 
       const group = customerMap.get(key);
-      const lineTotal = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
       group.items.push(s);
       if (s.product_id) group.productIds.add(s.product_id);
-      group.totalMoney += lineTotal;
       group.totalQty += Number(s.quantity_sold) || 0;
     });
 
@@ -302,18 +364,14 @@ window.SalesPage = (() => {
         ? '<span class="badge badge-wholesale">Khách sỉ</span>'
         : '<span class="badge badge-retail">Khách lẻ</span>';
 
+      let customerNetTotal = 0;
+
       const batchesHtml = datesDesc.map((dateStr) => {
         const batchItems = g.items.filter((i) => i.sold_at === dateStr);
-        const batchTotal = batchItems.reduce(
-          (sum, i) => sum + (Number(i.unit_selling_price) || 0) * (Number(i.quantity_sold) || 0),
-          0
-        );
-        const batchQty = batchItems.reduce((sum, i) => sum + (Number(i.quantity_sold) || 0), 0);
+        const st = getBatchStats(batchItems);
+        customerNetTotal += st.netTotal;
 
         const batchIdsCsv = batchItems.map((i) => i.id).join(',');
-        const isPaid = batchItems.every((i) => i.is_paid === true);
-        const deposit = Number(batchItems[0]?.deposit_amount) || 0;
-        const remaining = Math.max(0, batchTotal - deposit);
 
         const rowsHtml = batchItems.map((s) => {
           const lineTotal = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
@@ -334,19 +392,32 @@ window.SalesPage = (() => {
 
         return `
           <div class="batch-subbar">
-            <span><strong>Đợt ${batchNumberMap[dateStr]}</strong> — Ngày ${formatDateVN(dateStr)} (${batchItems.length} SP, SL ${App.formatNumber(batchQty)})</span>
+            <span><strong>Đợt ${batchNumberMap[dateStr]}</strong> — Ngày ${formatDateVN(dateStr)} (${batchItems.length} SP, SL ${App.formatNumber(st.qty)})</span>
             <div class="batch-payment-bar">
               <div class="deposit-wrap">
+                <span class="muted">Giảm:</span>
+                <input type="text" inputmode="numeric" class="deposit-input num" value="${formatMoneyInput(st.discount)}" placeholder="0"
+                  oninput="SalesPage.handleMoneyInput(this)"
+                  onkeydown="if(event.key==='Enter')this.blur()"
+                  onchange="SalesPage.saveBatchDiscount('${batchIdsCsv}', this)">
+              </div>
+              <div class="deposit-wrap">
                 <span class="muted">Cọc:</span>
-                <input type="number" min="0" step="1000" class="deposit-input num" value="${deposit || ''}" placeholder="0"
+                <input type="text" inputmode="numeric" class="deposit-input num" value="${formatMoneyInput(st.deposit)}" placeholder="0"
+                  oninput="SalesPage.handleMoneyInput(this)"
+                  onkeydown="if(event.key==='Enter')this.blur()"
                   onchange="SalesPage.saveBatchDeposit('${batchIdsCsv}', this)">
               </div>
-              ${!isPaid ? `<span class="remaining-text num">Còn: ${App.formatVND(remaining)}</span>` : ''}
-              <label class="paid-toggle ${isPaid ? 'is-paid' : ''}">
-                <input type="checkbox" ${isPaid ? 'checked' : ''} onchange="SalesPage.toggleBatchPaid('${batchIdsCsv}', this.checked)">
-                ${isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
+              ${!st.isPaid ? `<span class="remaining-text num">Còn: ${App.formatVND(st.remaining)}</span>` : ''}
+              <label class="paid-toggle ${st.isPaid ? 'is-paid' : ''}">
+                <input type="checkbox" ${st.isPaid ? 'checked' : ''} onchange="SalesPage.toggleBatchPaid('${batchIdsCsv}', this.checked)">
+                ${st.isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
               </label>
-              <strong class="num">Tổng đợt: ${App.formatVND(batchTotal)}</strong>
+              <strong class="num">
+                Tổng đợt:
+                ${st.discount > 0 ? `<span class="muted" style="text-decoration:line-through; font-weight:400; margin-right:4px;">${App.formatVND(st.grossTotal)}</span>` : ''}
+                ${App.formatVND(st.netTotal)}
+              </strong>
             </div>
           </div>
           <div class="table-wrap">
@@ -376,7 +447,7 @@ window.SalesPage = (() => {
               ${g.rawContact ? `<span class="badge">${App.escapeHtml(g.rawContact)}</span>` : ''}
               <span class="badge">${uniqueDatesAsc.length} đợt · ${spCount} SP, SL ${App.formatNumber(g.totalQty)}</span>
             </div>
-            <div class="group-total num accent-text">Tổng khách: ${App.formatVND(g.totalMoney)}</div>
+            <div class="group-total num accent-text">Tổng tiền: ${App.formatVND(customerNetTotal)}</div>
           </div>
           ${batchesHtml}
         </div>
@@ -392,11 +463,22 @@ window.SalesPage = (() => {
 
     containerEl.innerHTML = datesDesc.map((dateStr) => {
       const batchItems = list.filter((i) => i.sold_at === dateStr);
-      const batchTotal = batchItems.reduce(
-        (sum, i) => sum + (Number(i.unit_selling_price) || 0) * (Number(i.quantity_sold) || 0),
-        0
-      );
       const batchQty = batchItems.reduce((sum, i) => sum + (Number(i.quantity_sold) || 0), 0);
+
+      // Tính tổng tiền đợt sau khi trừ giảm giá của từng khách trong ngày
+      const custBatchMap = new Map();
+      batchItems.forEach((i) => {
+        const cKey = makeCustomerKey(i.customer_name, i.customer_contact, i.customer_type);
+        if (!custBatchMap.has(cKey)) custBatchMap.set(cKey, []);
+        custBatchMap.get(cKey).push(i);
+      });
+      let batchNetTotal = 0;
+      let batchDiscountTotal = 0;
+      custBatchMap.forEach((items) => {
+        const st = getBatchStats(items);
+        batchNetTotal += st.netTotal;
+        batchDiscountTotal += Math.min(st.grossTotal, st.discount);
+      });
 
       const rowsHtml = batchItems.map((s) => {
         const lineTotal = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
@@ -404,12 +486,15 @@ window.SalesPage = (() => {
         const typeBadge = s.customer_type === 'wholesale'
           ? '<span class="badge badge-wholesale" style="margin-left:6px;">Sỉ</span>'
           : '<span class="badge badge-retail" style="margin-left:6px;">Lẻ</span>';
+        const depositBadge = (Number(s.deposit_amount) || 0) > 0
+          ? '<span class="badge" style="margin-left:6px;">Đã cọc</span>'
+          : '';
         const paidBadge = s.is_paid
           ? '<span class="badge" style="margin-left:6px; background:#dcfce7; color:#166534; border-color:#86efac;">Đã TT</span>'
           : '';
         const displayCost = getDisplayCost(s);
         const encodedKey = encodeURIComponent(makeCustomerKey(s.customer_name, s.customer_contact, s.customer_type));
-        const custHtml = `<div><strong class="clickable-name">${App.escapeHtml(s.customer_name || 'Khách lẻ')}</strong>${typeBadge}${paidBadge}</div>` +
+        const custHtml = `<div><strong class="clickable-name">${App.escapeHtml(s.customer_name || 'Khách lẻ')}</strong>${typeBadge}${depositBadge}${paidBadge}</div>` +
           (s.customer_contact ? `<div class="muted" style="font-size:12px;">${App.escapeHtml(s.customer_contact)}</div>` : '');
 
         return `
@@ -431,8 +516,9 @@ window.SalesPage = (() => {
             <div class="group-title-wrap">
               <span class="group-title">Đợt ${batchNumberMap[dateStr]} — ${formatDateVN(dateStr)}</span>
               <span class="badge">${batchItems.length} SP, SL ${App.formatNumber(batchQty)}</span>
+              ${batchDiscountTotal > 0 ? `<span class="badge">Giảm: -${App.formatVND(batchDiscountTotal)}</span>` : ''}
             </div>
-            <div class="group-total num accent-text">Tổng đợt: ${App.formatVND(batchTotal)}</div>
+            <div class="group-total num accent-text">Tổng đợt: ${App.formatVND(batchNetTotal)}</div>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -455,8 +541,9 @@ window.SalesPage = (() => {
     }).join('');
   }
 
-  function openCustomerModal(encodedKey) {
+  async function openCustomerModal(encodedKey) {
     if (!modal) return;
+    if (sales.length === 0) await load();
     activeCustomerKey = decodeURIComponent(encodedKey);
     renderCustomerModal();
     modal.classList.remove('hidden');
@@ -485,27 +572,20 @@ window.SalesPage = (() => {
     const rawName = (sample.customer_name || '').trim();
     const rawContact = (sample.customer_contact || '').trim();
     const custType = sample.customer_type === 'wholesale' ? 'wholesale' : 'retail';
-    const totalMoney = custSales.reduce((sum, s) => sum + (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0), 0);
     const totalQty = custSales.reduce((sum, s) => sum + (Number(s.quantity_sold) || 0), 0);
     const uniqueSp = new Set(custSales.map((s) => s.product_id)).size;
-
-    if (modalTitleEl) modalTitleEl.textContent = rawName || 'Khách lẻ (không tên)';
-    if (modalSummaryEl) modalSummaryEl.textContent = `${uniqueSp} SP, SL ${App.formatNumber(totalQty)} · Tổng tiền: ${App.formatVND(totalMoney)}`;
-    if (editNameEl) editNameEl.value = rawName;
-    if (editContactEl) editContactEl.value = rawContact;
-    if (editTypeEl) editTypeEl.value = custType;
 
     const uniqueDatesAsc = [...new Set(custSales.map((i) => i.sold_at))].sort();
     const batchNumberMap = {};
     uniqueDatesAsc.forEach((d, idx) => { batchNumberMap[d] = idx + 1; });
     const datesDesc = [...uniqueDatesAsc].reverse();
 
+    let totalNetMoney = 0;
+
     modalBatchesEl.innerHTML = datesDesc.map((dateStr) => {
       const batchItems = custSales.filter((i) => i.sold_at === dateStr);
-      const batchTotal = batchItems.reduce(
-        (sum, i) => sum + (Number(i.unit_selling_price) || 0) * (Number(i.quantity_sold) || 0),
-        0
-      );
+      const st = getBatchStats(batchItems);
+      totalNetMoney += st.netTotal;
 
       const rowsHtml = batchItems.map((s) => {
         const displayCost = getDisplayCost(s);
@@ -546,9 +626,9 @@ window.SalesPage = (() => {
       return `
         <div class="group-card">
           <div class="batch-subbar">
-            <span><strong>Đợt ${batchNumberMap[dateStr]}</strong> — Ngày ${formatDateVN(dateStr)}</span>
+            <span><strong>Đợt ${batchNumberMap[dateStr]}</strong> — Ngày ${formatDateVN(dateStr)} ${st.discount > 0 ? `(Giảm: -${App.formatVND(st.discount)})` : ''}</span>
             <div style="display:flex; align-items:center; gap:10px;">
-              <strong class="num">Tổng đợt: ${App.formatVND(batchTotal)}</strong>
+              <strong class="num">Tổng đợt: ${App.formatVND(st.netTotal)}</strong>
               <button type="button" class="btn btn-ghost btn-sm" onclick="SalesPage.fillQuickAddDate('${dateStr}')">+ Thêm vào đợt này</button>
             </div>
           </div>
@@ -571,6 +651,12 @@ window.SalesPage = (() => {
         </div>
       `;
     }).join('');
+
+    if (modalTitleEl) modalTitleEl.textContent = rawName || 'Khách lẻ (không tên)';
+    if (modalSummaryEl) modalSummaryEl.textContent = `${uniqueSp} SP, SL ${App.formatNumber(totalQty)} · Tổng tiền sau giảm: ${App.formatVND(totalNetMoney)}`;
+    if (editNameEl) editNameEl.value = rawName;
+    if (editContactEl) editContactEl.value = rawContact;
+    if (editTypeEl) editTypeEl.value = custType;
   }
 
   function fillQuickAddDate(dateStr) {
@@ -622,6 +708,7 @@ window.SalesPage = (() => {
 
     App.toast('Đã lưu thay đổi');
     await load();
+    await refreshSiblingViews();
   }
 
   async function toggleBatchPaid(idsCsv, isPaid) {
@@ -640,13 +727,14 @@ window.SalesPage = (() => {
 
     App.toast(isPaid ? 'Đã đánh dấu Đã thanh toán (đã cộng vào Doanh thu)' : 'Đã chuyển về Chưa thanh toán');
     await load();
+    await refreshSiblingViews();
   }
 
   async function saveBatchDeposit(idsCsv, inputEl) {
     const ids = idsCsv.split(',').filter(Boolean);
     if (!ids.length) return;
 
-    const depositAmount = Math.max(0, Number(inputEl.value) || 0);
+    const depositAmount = parseMoneyInput(inputEl.value);
     const { error } = await db
       .from('sales')
       .update({ deposit_amount: depositAmount })
@@ -657,8 +745,37 @@ window.SalesPage = (() => {
       return;
     }
 
-    App.toast(`Đã lưu tiền cọc: ${App.formatVND(depositAmount)}`);
+    App.toast(
+      depositAmount > 0
+        ? `Đã lưu cọc ${App.formatVND(depositAmount)} (đã hiển thị thêm ở mục Đã cọc)`
+        : 'Đã xóa tiền cọc'
+    );
     await load();
+    await refreshSiblingViews();
+  }
+
+  async function saveBatchDiscount(idsCsv, inputEl) {
+    const ids = idsCsv.split(',').filter(Boolean);
+    if (!ids.length) return;
+
+    const discountAmount = parseMoneyInput(inputEl.value);
+    const { error } = await db
+      .from('sales')
+      .update({ discount_amount: discountAmount })
+      .in('id', ids);
+
+    if (error) {
+      alert('Lỗi lưu giảm giá: ' + error.message);
+      return;
+    }
+
+    App.toast(
+      discountAmount > 0
+        ? `Đã áp dụng giảm giá: ${App.formatVND(discountAmount)}`
+        : 'Đã xóa giảm giá'
+    );
+    await load();
+    await refreshSiblingViews();
   }
 
   if (renameForm) {
@@ -689,6 +806,7 @@ window.SalesPage = (() => {
       activeCustomerKey = makeCustomerKey(newName, newContact, newType);
       App.toast('Đã cập nhật thông tin khách hàng');
       await load();
+      await refreshSiblingViews();
     });
   }
 
@@ -705,6 +823,11 @@ window.SalesPage = (() => {
       const customer_name = (editNameEl?.value || '').trim();
       const customer_contact = (editContactEl?.value || '').trim();
       const customer_type = editTypeEl?.value || 'retail';
+      const soldDate = qaDateEl?.value || getTodayISO();
+
+      const existingBatchItems = getActiveCustomerSales().filter((s) => s.sold_at === soldDate);
+      const batchDeposit = existingBatchItems.length ? Math.max(0, ...existingBatchItems.map((s) => Number(s.deposit_amount) || 0)) : 0;
+      const batchDiscount = existingBatchItems.length ? Math.max(0, ...existingBatchItems.map((s) => Number(s.discount_amount) || 0)) : 0;
 
       const payload = {
         product_id,
@@ -714,10 +837,11 @@ window.SalesPage = (() => {
         quantity_sold: parseInt(qaQtyEl?.value, 10) || 1,
         unit_selling_price: getUnitPrice(product_id, customer_type),
         unit_cost_snapshot: product.currentCost || 0,
-        sold_at: qaDateEl?.value || todayISO,
+        sold_at: soldDate,
         note: (qaNoteEl?.value || '').trim(),
         is_paid: false,
-        deposit_amount: 0
+        deposit_amount: batchDeposit,
+        discount_amount: batchDiscount
       };
 
       const { error } = await db.from('sales').insert([payload]);
@@ -730,6 +854,7 @@ window.SalesPage = (() => {
       if (qaNoteEl) qaNoteEl.value = '';
       App.toast(`Đã thêm ${payload.quantity_sold} ${product.name}`);
       await load();
+      await refreshSiblingViews();
     });
   }
 
@@ -741,7 +866,7 @@ window.SalesPage = (() => {
       const customer_name = (customerNameInput?.value || '').trim();
       const customer_contact = (customerContactInput?.value || '').trim();
       const customer_type = customerTypeEl?.value || 'retail';
-      const sold_at = dateInput?.value || todayISO;
+      const sold_at = dateInput?.value || getTodayISO();
       const note = (noteInput?.value || '').trim();
 
       const payloads = [];
@@ -761,7 +886,8 @@ window.SalesPage = (() => {
             sold_at,
             note,
             is_paid: false,
-            deposit_amount: 0
+            deposit_amount: 0,
+            discount_amount: 0
           });
         }
       });
@@ -786,6 +912,7 @@ window.SalesPage = (() => {
       if (noteInput) noteInput.value = '';
       saleItemRowsEl.innerHTML = '';
       addSaleItemRow();
+      syncCurrentDateInputs();
       App.toast(`Đã ghi nhận ${payloads.length} sản phẩm cho ${customer_name || 'Khách lẻ'}`);
       await load();
     });
@@ -800,6 +927,7 @@ window.SalesPage = (() => {
     }
     App.toast('Đã xóa dòng bán hàng');
     await load();
+    await refreshSiblingViews();
   }
 
   const custDeleteBtn = document.getElementById('cust-delete-btn');
@@ -821,6 +949,7 @@ window.SalesPage = (() => {
       App.toast(`Đã xóa khách "${custName}"`);
       closeCustomerModal();
       await load();
+      await refreshSiblingViews();
     });
   }
 
@@ -850,6 +979,7 @@ window.SalesPage = (() => {
 
   return {
     load,
+    handleMoneyInput,
     openCustomerModal,
     fillQuickAddDate,
     onModalRowProductChange,
@@ -857,6 +987,7 @@ window.SalesPage = (() => {
     saveModalRow,
     toggleBatchPaid,
     saveBatchDeposit,
+    saveBatchDiscount,
     remove
   };
 })();

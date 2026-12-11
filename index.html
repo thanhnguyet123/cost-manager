@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sổ Tính Cost & Doanh Thu</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 
 <body>
@@ -45,6 +45,7 @@
           <button class="nav-item" data-tab="unit-costs">Đơn giá lẻ</button>
           <button class="nav-item" data-tab="products">Tính Cost SP</button>
           <button class="nav-item" data-tab="sales">Bán hàng</button>
+          <button class="nav-item" data-tab="deposits">Đã cọc</button>
           <button class="nav-item" data-tab="production">Cần làm</button>
           <button class="nav-item" data-tab="revenue">Doanh thu</button>
         </nav>
@@ -364,6 +365,53 @@
           </div>
         </section>
 
+        <!-- TRANG: ĐÃ CỌC -->
+        <section id="tab-deposits" class="tab-panel hidden">
+          <div class="panel-header">
+            <div>
+              <h2>Khách hàng đã cọc</h2>
+              <p class="muted">Danh sách các đơn đã đặt cọc (lọc riêng từ Bán hàng để tiện theo dõi). Bấm vào khách để
+                chỉnh sửa hoặc tick Đã thanh toán.</p>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="stat-label">Số đợt đã cọc</span>
+              <strong id="dep-batch-count" class="kpi-value num">0</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Tổng tiền hàng</span>
+              <strong id="dep-total-amount" class="kpi-value num">0 đ</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Tổng tiền đã cọc</span>
+              <strong id="dep-paid-deposit" class="kpi-value num accent-text">0 đ</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Còn phải thu</span>
+              <strong id="dep-remaining-amount" class="kpi-value num">0 đ</strong>
+            </div>
+          </div>
+
+          <div class="toolbar sales-toolbar">
+            <div class="sales-search-wrap">
+              <input type="search" id="deposit-search" class="search-input"
+                placeholder="Tìm tên khách, SĐT/Zalo, sản phẩm, ngày...">
+              <span id="deposit-status" class="muted"></span>
+            </div>
+            <div class="view-switcher" id="deposits-filter-switcher">
+              <button type="button" class="view-btn active" data-filter="unpaid">Chưa thanh toán hết</button>
+              <button type="button" class="view-btn" data-filter="paid">Đã thanh toán</button>
+              <button type="button" class="view-btn" data-filter="all">Tất cả đã cọc</button>
+            </div>
+          </div>
+
+          <div id="deposits-view-container" class="sales-group-list">
+            <div class="card empty-cell">Đang tải dữ liệu...</div>
+          </div>
+        </section>
+
         <!-- TRANG: CẦN LÀM -->
         <section id="tab-production" class="tab-panel hidden">
           <div class="panel-header">
@@ -397,9 +445,9 @@
               <input type="search" id="prod-q-search" class="search-input" placeholder="Tìm tên sản phẩm, tên khách...">
             </div>
             <div class="view-switcher" id="prod-q-filter">
-              <button type="button" class="view-btn active" data-filter="pending">Cần làm</button>
+              <button type="button" class="view-btn active" data-filter="all">Tất cả</button>
+              <button type="button" class="view-btn" data-filter="pending">Cần làm</button>
               <button type="button" class="view-btn" data-filter="done">Đã hoàn thành</button>
-              <button type="button" class="view-btn" data-filter="all">Tất cả</button>
             </div>
           </div>
 
@@ -596,13 +644,14 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=3"></script>
   <script src="js/materials.js"></script>
   <script src="js/unit_costs.js"></script>
   <script src="js/products.js"></script>
-  <script src="js/sales.js"></script>
-  <script src="js/revenue.js"></script>
-  <script src="js/production.js?v=2"></script>
+  <script src="js/sales.js?v=4"></script>
+  <script src="js/deposits.js?v=4"></script>
+  <script src="js/revenue.js?v=4"></script>
+  <script src="js/production.js?v=6"></script>
 </body>
 
 </html>

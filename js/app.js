@@ -9,6 +9,29 @@ const App = {
     return num.toLocaleString('vi-VN');
   },
 
+  formatMoneyInput(value) {
+    const num = Math.round(Number(value) || 0);
+    if (num <= 0) return '';
+    return String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  },
+
+  parseMoneyInput(value) {
+    const digits = String(value ?? '').replace(/\D/g, '');
+    return digits ? parseInt(digits, 10) : 0;
+  },
+
+  handleMoneyInput(inputEl) {
+    const digits = String(inputEl.value || '').replace(/\D/g, '');
+    if (!digits) {
+      inputEl.value = '';
+      return;
+    }
+    const num = parseInt(digits, 10);
+    inputEl.value = num > 0
+      ? String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+      : '0';
+  },
+
   escapeHtml(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -32,6 +55,7 @@ async function loadTabData(tabName) {
   if (tabName === 'unit-costs' && window.UnitCostsPage) await window.UnitCostsPage.load();
   if (tabName === 'products' && window.ProductsPage) await window.ProductsPage.load();
   if (tabName === 'sales' && window.SalesPage) await window.SalesPage.load();
+  if (tabName === 'deposits' && window.DepositsPage) await window.DepositsPage.load();
   if (tabName === 'revenue' && window.RevenuePage) await window.RevenuePage.load();
   if (tabName === 'production' && window.ProductionPage) await window.ProductionPage.load();
 }

@@ -540,6 +540,7 @@ select:focus {
 .col-img {
     width: 96px;
 }
+
 .thumb,
 .thumb-empty {
     width: 200px;
@@ -701,6 +702,7 @@ select:focus {
         grid-template-columns: repeat(2, 1fr);
     }
 }
+
 /* Form Bán hàng & nhóm khách / đợt */
 .sale-form-card {
     padding: 16px;
@@ -1015,4 +1017,284 @@ select:focus {
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+/* ==================== PHÂN TÁCH RÕ TỪNG THẺ KHÁCH HÀNG ==================== */
+.sales-group-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.group-card {
+    background: var(--surface);
+    border: 1px solid #CBD5E1;
+    border-left: 4px solid var(--accent);
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.group-card:hover {
+    border-color: #94A3B8;
+    border-left-color: var(--accent);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.09);
+}
+
+/* Tiêu đề từng khách nổi bật với nền xanh nhạt */
+.group-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--accent-soft);
+    border-bottom: 1px solid #D5E5DF;
+    flex-wrap: wrap;
+}
+
+.group-title {
+    font-weight: 700;
+    font-size: 16px;
+    color: #132A23;
+}
+
+.group-total {
+    font-size: 15px;
+    font-weight: 700;
+    background: var(--surface);
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid #D5E5DF;
+}
+
+/* Thanh thông tin đợt & thanh toán gọn trên 1 hàng */
+.batch-subbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 10px 16px;
+    background: #F8FAFC;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    flex-wrap: wrap;
+}
+
+.group-header+.batch-subbar {
+    border-top: none;
+}
+
+.batch-payment-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.deposit-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12.5px;
+    background: var(--surface);
+    padding: 2px 6px 2px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+}
+
+.deposit-wrap:focus-within {
+    border-color: var(--accent);
+}
+
+/* Ghi đè width: 100% của input[type="number"] để ô Giảm / Cọc gọn lại */
+input.deposit-input {
+    width: 94px;
+    height: 24px;
+    padding: 0 4px;
+    font-size: 13px;
+    border: none;
+    background: transparent;
+}
+
+input.deposit-input:focus {
+    outline: none;
+}
+
+.remaining-text {
+    font-size: 12.5px;
+    color: #B45309;
+    background: #FEF3C7;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-weight: 600;
+}
+
+.paid-toggle {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12.5px;
+}
+
+.group-card .data-table thead th {
+    background: #FFFFFF;
+    border-bottom: 1px solid var(--border-strong);
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+.group-card .data-table tbody td {
+    padding: 10px 12px;
+}
+
+/* Giữ các thẻ đợt bên trong modal chi tiết khách gọn nhẹ */
+#cust-modal-batches .group-card {
+    border-left: 1px solid #CBD5E1;
+    box-shadow: none;
+}
+
+@media (max-width: 640px) {
+    .group-header {
+        padding: 12px;
+    }
+
+    .group-total {
+        width: 100%;
+        text-align: right;
+    }
+
+    .batch-subbar {
+        padding: 10px 12px;
+    }
+
+    input.deposit-input {
+    width: 80px;
+}
+}
+
+/* ==================== CẦN LÀM KIỂU SHOPEE (TICK TỔNG & ĐỔI MÀU) ==================== */
+.prod-header-left {
+    gap: 12px;
+}
+
+.shopee-check {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: #16A34A;
+    flex-shrink: 0;
+}
+
+.prod-queue-card .col-check {
+    width: 46px;
+    padding-left: 16px !important;
+    padding-right: 4px !important;
+    text-align: left;
+}
+
+/* Đổi màu riêng 1 dòng khách đã tick hoàn thành */
+.data-table tbody tr.prod-row-done {
+    background: #ECFDF5;
+}
+
+.data-table tbody tr.prod-row-done:hover {
+    background: #DCFCE7;
+}
+
+.data-table tbody tr.prod-row-done td {
+    color: #166534;
+    border-bottom-color: #BBF7D0;
+}
+
+.data-table tbody tr.prod-row-done .prod-cust-name {
+    text-decoration: line-through;
+    color: #15803D;
+}
+
+/* Nhãn trạng thái ở cột phải */
+.prod-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #F3F4F6;
+    color: var(--muted);
+    border: 1px solid var(--border);
+}
+
+.prod-status-pill.is-done {
+    background: #DCFCE7;
+    color: #166534;
+    border-color: #86EFAC;
+}
+
+/* Đổi màu cả thẻ (ô) sản phẩm khi tick hoàn thành đủ tất cả khách */
+.group-card.prod-card-done {
+    background: #F0FDF4;
+    border-color: #86EFAC;
+    border-left: 4px solid #16A34A;
+}
+
+.group-card.prod-card-done:hover {
+    border-color: #4ADE80;
+    border-left-color: #16A34A;
+}
+
+.group-card.prod-card-done .group-header {
+    background: #DCFCE7;
+    border-bottom-color: #86EFAC;
+}
+
+.group-card.prod-card-done .group-title {
+    color: #14532D;
+}
+
+.group-card.prod-card-done .group-total.prod-total-done {
+    background: #16A34A;
+    color: #FFFFFF;
+    border-color: #16A34A;
+}
+
+.group-card.prod-card-done .data-table thead th {
+    background: #F0FDF4;
+    color: #166534;
+    border-bottom-color: #BBF7D0;
+}
+
+/* Nút Đã giao trong trang Cần làm */
+.prod-header-right,
+.prod-actions-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.btn-deliver {
+    background: #0F766E;
+    color: #FFFFFF;
+    border-color: #0F766E;
+}
+
+.btn-deliver:hover {
+    background: #115E59;
+    border-color: #115E59;
+}
+input.deposit-input {
+    width: 94px;
+    height: 24px;
+    padding: 0 4px;
+    font-size: 13px;
+    border: none;
+    background: transparent;
+}
+
+input.deposit-input:focus {
+    outline: none;
 }

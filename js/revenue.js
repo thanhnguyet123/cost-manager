@@ -16,6 +16,33 @@ window.RevenuePage = (() => {
     return d && m && y ? `${d}/${m}/${y}` : isoDate;
   }
 
+  function makeBatchKey(s) {
+    const name = (s.customer_name || '').trim().toLowerCase();
+    const contact = (s.customer_contact || '').trim().toLowerCase();
+    const type = s.customer_type === 'wholesale' ? 'wholesale' : 'retail';
+    const date = s.sold_at || '';
+    return `${name}||${contact}||${type}||${date}`;
+  }
+
+  function calcDiscountForList(list, fullBatchGrossMap, batchDiscountMap, hasKeyword) {
+    const subsetBatchGross = {};
+    list.forEach((s) => {
+      const bKey = makeBatchKey(s);
+      const rev = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
+      subsetBatchGross[bKey] = (subsetBatchGross[bKey] || 0) + rev;
+    });
+
+    let totalDiscount = 0;
+    Object.entries(subsetBatchGross).forEach(([bKey, subGross]) => {
+      const rawDiscount = batchDiscountMap[bKey] || 0;
+      if (rawDiscount <= 0) return;
+      const fullGross = fullBatchGrossMap[bKey] || 0;
+      const ratio = hasKeyword && fullGross > 0 ? (subGross / fullGross) : 1;
+      totalDiscount += Math.min(subGross, rawDiscount * ratio);
+    });
+    return totalDiscount;
+  }
+
   async function load() {
     if (!containerEl) return;
 
@@ -77,6 +104,17 @@ window.RevenuePage = (() => {
 
     const selectedDate = dateFilterEl ? dateFilterEl.value : '';
     const keyword = (searchInput?.value || '').trim().toLowerCase();
+    const hasKeyword = Boolean(keyword);
+
+    // Tính tổng tiền hàng và mức giảm giá duy nhất cho từng đợt của mỗi khách
+    const fullBatchGrossMap = {};
+    const batchDiscountMap = {};
+    paidSales.forEach((s) => {
+      const bKey = makeBatchKey(s);
+      const rev = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
+      fullBatchGrossMap[bKey] = (fullBatchGrossMap[bKey] || 0) + rev;
+      batchDiscountMap[bKey] = Math.max(batchDiscountMap[bKey] || 0, Number(s.discount_amount) || 0);
+    });
 
     const filtered = paidSales.filter((s) => {
       if (selectedDate && s.sold_at !== selectedDate) return false;
@@ -98,7 +136,7 @@ window.RevenuePage = (() => {
     }
 
     let grandQty = 0;
-    let grandSales = 0;
+    let grandGrossSales = 0;
     let grandCost = 0;
 
     filtered.forEach((s) => {
@@ -109,13 +147,16 @@ window.RevenuePage = (() => {
       const cost = unitCost * qty;
 
       grandQty += qty;
-      grandSales += revenue;
+      grandGrossSales += revenue;
       grandCost += cost;
     });
 
-    const grandProfit = grandSales - grandCost;
+    const grandDiscount = calcDiscountForList(filtered, fullBatchGrossMap, batchDiscountMap, hasKeyword);
+    const grandNetSales = Math.max(0, grandGrossSales - grandDiscount);
+    const grandProfit = grandNetSales - grandCost;
+
     if (totalQtyEl) totalQtyEl.textContent = App.formatNumber(grandQty);
-    if (totalSalesEl) totalSalesEl.textContent = App.formatVND(grandSales);
+    if (totalSalesEl) totalSalesEl.textContent = App.formatVND(grandNetSales);
     if (totalCostEl) totalCostEl.textContent = App.formatVND(grandCost);
     if (totalProfitEl) totalProfitEl.textContent = App.formatVND(grandProfit);
 
@@ -125,7 +166,7 @@ window.RevenuePage = (() => {
       const daySales = filtered.filter((s) => s.sold_at === dateStr);
       const byProduct = new Map();
       let dayQty = 0;
-      let daySalesTotal = 0;
+      let dayGrossTotal = 0;
       let dayCostTotal = 0;
 
       daySales.forEach((s) => {
@@ -146,12 +187,14 @@ window.RevenuePage = (() => {
         item.cost += cost;
 
         dayQty += qty;
-        daySalesTotal += revenue;
+        dayGrossTotal += revenue;
         dayCostTotal += cost;
       });
 
-      const dayProfit = daySalesTotal - dayCostTotal;
-      const dayMargin = daySalesTotal > 0 ? ((dayProfit / daySalesTotal) * 100).toFixed(1) : '0.0';
+      const dayDiscount = calcDiscountForList(daySales, fullBatchGrossMap, batchDiscountMap, hasKeyword);
+      const dayNetTotal = Math.max(0, dayGrossTotal - dayDiscount);
+      const dayProfit = dayNetTotal - dayCostTotal;
+      const dayMargin = dayNetTotal > 0 ? ((dayProfit / dayNetTotal) * 100).toFixed(1) : '0.0';
       const rows = Array.from(byProduct.values()).sort((a, b) => b.revenue - a.revenue);
 
       const rowsHtml = rows.map((r, idx) => {
@@ -171,15 +214,26 @@ window.RevenuePage = (() => {
         `;
       }).join('');
 
+      const discountRowHtml = dayDiscount > 0 ? `
+        <tr>
+          <td colspan="3" class="muted">Giảm giá cho khách</td>
+          <td class="num col-total error-text">-${App.formatVND(dayDiscount)}</td>
+          <td class="num col-total muted">0 đ</td>
+          <td class="num col-total error-text">-${App.formatVND(dayDiscount)}</td>
+          <td class="num col-unit"></td>
+        </tr>
+      ` : '';
+
       return `
         <div class="group-card">
           <div class="group-header">
             <div class="group-title-wrap">
               <span class="group-title">Ngày ${formatDateVN(dateStr)}</span>
               <span class="badge">${rows.length} SP, SL ${App.formatNumber(dayQty)}</span>
+              ${dayDiscount > 0 ? `<span class="badge">Giảm: -${App.formatVND(dayDiscount)}</span>` : ''}
             </div>
             <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-              <span class="muted" style="font-size:13px;">Doanh thu: <strong class="num" style="color:var(--text);">${App.formatVND(daySalesTotal)}</strong></span>
+              <span class="muted" style="font-size:13px;">Doanh thu: <strong class="num" style="color:var(--text);">${App.formatVND(dayNetTotal)}</strong></span>
               <span class="group-total num ${dayProfit < 0 ? 'error-text' : 'accent-text'}">Lãi: ${App.formatVND(dayProfit)}</span>
             </div>
           </div>
@@ -198,10 +252,11 @@ window.RevenuePage = (() => {
               </thead>
               <tbody>${rowsHtml}</tbody>
               <tfoot>
+                ${discountRowHtml}
                 <tr style="font-weight:700;">
                   <td colspan="2">TỔNG NGÀY ${formatDateVN(dateStr)}</td>
                   <td class="num col-qty">${App.formatNumber(dayQty)}</td>
-                  <td class="num col-total">${App.formatVND(daySalesTotal)}</td>
+                  <td class="num col-total">${App.formatVND(dayNetTotal)}</td>
                   <td class="num col-total">${App.formatVND(dayCostTotal)}</td>
                   <td class="num col-total ${dayProfit < 0 ? 'error-text' : 'accent-text'}">${App.formatVND(dayProfit)}</td>
                   <td class="num col-unit">${dayMargin}%</td>
