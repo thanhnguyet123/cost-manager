@@ -3,6 +3,11 @@ window.MaterialsPage = (() => {
   let viewMode = 'batch'; // 'batch' | 'material'
   let activeBatchName = null; // null khi đang ở chế độ tạo đợt mới chưa có dòng nào
 
+  // Nguyên liệu cố định Đơn giá lẻ (không bị tính lại theo giá nhập)
+  const FIXED_UNIT_COSTS = {
+    'kẽm': 170
+  };
+
   // Giao diện ngoài trang Nhập hàng
   const openNewBatchBtn = document.getElementById('open-new-batch-btn');
   const nameDatalistEl = document.getElementById('materials-name-datalist');
@@ -338,7 +343,12 @@ window.MaterialsPage = (() => {
     const rows = Array.from(matMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
 
     const rowsHtml = rows.map((r, idx) => {
-      const avgUnitCost = r.totalQty > 0 ? Math.round(r.totalMoney / r.totalQty) : Math.round(r.totalMoney);
+      const key = r.name.toLowerCase();
+      const isFixed = Object.prototype.hasOwnProperty.call(FIXED_UNIT_COSTS, key);
+      const displayUnitCost = isFixed
+        ? FIXED_UNIT_COSTS[key]
+        : (r.totalQty > 0 ? Math.round(r.totalMoney / r.totalQty) : Math.round(r.totalMoney));
+
       const batchBadges = Array.from(r.batches)
         .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }))
         .map((bName) =>
@@ -357,7 +367,9 @@ window.MaterialsPage = (() => {
           <td class="col-unit">${App.escapeHtml(r.unit)}</td>
           <td class="num col-qty">${App.formatNumber(r.totalQty)}</td>
           <td class="num col-total">${App.formatVND(r.totalMoney)}</td>
-          <td class="num col-price accent-text" style="font-weight:700;">${App.formatVND(avgUnitCost)}</td>
+          <td class="num col-price accent-text" style="font-weight:700;">
+            ${App.formatVND(displayUnitCost)}${isFixed ? ' <span class="muted" style="font-weight:400; font-size:11.5px;">(cố định)</span>' : ''}
+          </td>
         </tr>
       `;
     }).join('');
@@ -382,7 +394,7 @@ window.MaterialsPage = (() => {
     `;
   }
 
-  // Đồng bộ Đơn giá lẻ bình quân sang bảng material_costs (không tạo dòng trùng)
+  // Đồng bộ Đơn giá lẻ bình quân sang bảng material_costs (giữ cố định các mục trong FIXED_UNIT_COSTS)
   async function syncUnitCostsForNames(namesIterable) {
     const uniqueNamesMap = new Map();
     for (const raw of namesIterable) {
@@ -403,22 +415,25 @@ window.MaterialsPage = (() => {
       );
       if (matchingRows.length === 0) continue;
 
+      const isFixed = Object.prototype.hasOwnProperty.call(FIXED_UNIT_COSTS, lowerKey);
       const totalMoney = matchingRows.reduce((sum, m) => sum + (Number(m.unit_price) || 0), 0);
       const totalQty = matchingRows.reduce((sum, m) => sum + (Number(m.purchased_qty) || 0), 0);
       const unit = matchingRows[0].unit || 'cái';
-      const avgUnitCost = totalQty > 0 ? Math.round(totalMoney / totalQty) : Math.round(totalMoney);
+      const finalUnitCost = isFixed
+        ? FIXED_UNIT_COSTS[lowerKey]
+        : (totalQty > 0 ? Math.round(totalMoney / totalQty) : Math.round(totalMoney));
 
       const existingId = existingByLower.get(lowerKey);
       if (existingId) {
         await db.from('material_costs').update({
-          unit_cost: avgUnitCost,
+          unit_cost: finalUnitCost,
           updated_at: new Date().toISOString()
         }).eq('id', existingId);
       } else {
         await db.from('material_costs').insert([{
           name: displayName,
-          unit,
-          unit_cost: avgUnitCost,
+          unit: isFixed && lowerKey === 'kẽm' ? 'cọng' : unit,
+          unit_cost: finalUnitCost,
           note: ''
         }]);
       }
