@@ -1298,3 +1298,116 @@ input.deposit-input {
 input.deposit-input:focus {
     outline: none;
 }
+/* ==================== NHẬP HÀNG THEO ĐỢT ==================== */
+.mat-form-card {
+    padding: 14px 16px;
+    margin-bottom: 14px;
+}
+
+.mat-form-grid {
+    display: grid;
+    grid-template-columns: 140px 145px 1.6fr 95px 140px 100px 1.2fr 92px;
+    gap: 10px;
+    align-items: end;
+}
+
+.mat-batch-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.mat-edit-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+@media (max-width: 1100px) {
+    .mat-form-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    .mat-form-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .mat-field-name,
+    .mat-field-note,
+    .mat-form-grid .field-btn {
+        grid-column: 1 / -1;
+    }
+
+    .mat-batch-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+/* ==================== MODAL CHI TIẾT ĐỢT NHẬP HÀNG ==================== */
+.modal-overlay {
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(2px);
+}
+
+.mat-header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.batch-modal-box {
+    max-width: 1000px;
+    width: 95%;
+}
+
+.batch-edit-bar {
+    display: grid;
+    grid-template-columns: 1.5fr 180px auto;
+    gap: 10px;
+    align-items: end;
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+}
+
+.batch-qa-grid {
+    display: grid;
+    grid-template-columns: 1.7fr 80px 135px 86px 1.2fr auto;
+    gap: 8px;
+    align-items: end;
+}
+
+.batch-link-badge {
+    cursor: pointer;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: #C7DFD7;
+}
+
+.batch-link-badge:hover {
+    background: var(--accent);
+    color: #FFFFFF;
+}
+
+@media (max-width: 820px) {
+    .batch-edit-bar {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .batch-edit-bar button {
+        grid-column: 1 / -1;
+    }
+
+    .batch-qa-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .batch-qa-grid button {
+        grid-column: 1 / -1;
+    }
+}

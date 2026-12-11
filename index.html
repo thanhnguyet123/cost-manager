@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sổ Tính Cost & Doanh Thu</title>
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 
 <body>
@@ -64,74 +64,41 @@
           <div class="panel-header">
             <div>
               <h2>Sổ nhập hàng</h2>
-              <p class="muted">Theo dõi tổng số tiền đã chi để nhập nguyên liệu đầu vào.</p>
+              <p class="muted">Bấm vào một đợt bất kỳ để mở tab thêm, sửa, xóa nguyên liệu hoặc đổi tên và ngày nhập.
+              </p>
             </div>
-            <div class="summary-strip">
-              <div class="stat-item">
-                <span class="stat-label">Tổng mục</span>
-                <strong id="mat-count" class="num">0</strong>
+            <div class="mat-header-right">
+              <div class="summary-strip">
+                <div class="stat-item">
+                  <span class="stat-label">Số đợt / Mục</span>
+                  <strong id="mat-count" class="num">0</strong>
+                </div>
+                <div class="stat-item">
+                  <span class="stat-label">Tổng tiền đã nhập</span>
+                  <strong id="mat-total-value" class="num">0 đ</strong>
+                </div>
               </div>
-              <div class="stat-item">
-                <span class="stat-label">Tổng tiền đã nhập</span>
-                <strong id="mat-total-value" class="num">0 đ</strong>
-              </div>
+              <button type="button" id="open-new-batch-btn" class="btn btn-primary">+ Tạo đợt nhập mới</button>
             </div>
           </div>
 
-          <form id="add-material-form" class="card inline-form">
-            <div class="field grow-2">
-              <label for="mat-name">Tên nguyên liệu *</label>
-              <input type="text" id="mat-name" list="materials-name-datalist" autocomplete="off" required
-                placeholder="VD: Kẽm nhung, Ribbon...">
-              <datalist id="materials-name-datalist"></datalist>
-            </div>
-            <div class="field w-unit">
-              <label for="mat-unit">Đơn vị</label>
-              <input type="text" id="mat-unit" value="cái" placeholder="bó, cuộn, gói...">
-            </div>
-            <div class="field w-price">
-              <label for="mat-price">Thành tiền (VNĐ) *</label>
-              <input type="number" id="mat-price" min="0" step="100" required placeholder="0" class="num">
-            </div>
-            <div class="field w-qty">
-              <label for="mat-qty">SL đã mua</label>
-              <input type="number" id="mat-qty" min="0" step="any" placeholder="0" class="num">
-            </div>
-            <div class="field grow-1">
-              <label for="mat-note">Ghi chú</label>
-              <input type="text" id="mat-note" placeholder="Tùy chọn">
-            </div>
-            <div class="field field-btn">
-              <label>&nbsp;</label>
-              <button type="submit" class="btn btn-primary">+ Thêm</button>
-            </div>
-          </form>
+          <datalist id="materials-name-datalist"></datalist>
+          <datalist id="materials-batch-datalist"></datalist>
 
-          <div class="toolbar">
-            <input type="search" id="mat-search" list="materials-name-datalist" class="search-input"
-              placeholder="Tìm nhanh nguyên liệu...">
-            <span id="mat-status" class="muted"></span>
+          <div class="toolbar sales-toolbar">
+            <div class="sales-search-wrap">
+              <input type="search" id="mat-search" list="materials-name-datalist" class="search-input"
+                placeholder="Tìm tên đợt, nguyên liệu, ngày, ghi chú...">
+              <span id="mat-status" class="muted"></span>
+            </div>
+            <div class="view-switcher" id="materials-view-switcher">
+              <button type="button" class="view-btn active" data-view="batch">Theo đợt nhập</button>
+              <button type="button" class="view-btn" data-view="material">Gom theo nguyên liệu</button>
+            </div>
           </div>
 
-          <div class="card table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th class="col-stt">STT</th>
-                  <th>Tên nguyên liệu</th>
-                  <th class="col-unit">Đơn vị</th>
-                  <th class="num col-price">Thành tiền (VNĐ)</th>
-                  <th class="num col-qty">SL mua</th>
-                  <th>Ghi chú</th>
-                  <th class="col-actions">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody id="materials-tbody">
-                <tr>
-                  <td colspan="7" class="empty-cell">Đang tải dữ liệu...</td>
-                </tr>
-              </tbody>
-            </table>
+          <div id="materials-view-container" class="card table-wrap">
+            <div class="empty-cell">Đang tải dữ liệu...</div>
           </div>
         </section>
 
@@ -640,18 +607,101 @@
       <div id="cust-modal-batches" class="sales-group-list"></div>
     </div>
   </div>
+
+  <!-- Modal chi tiết đợt nhập hàng -->
+  <div id="batch-detail-modal" class="modal-overlay hidden">
+    <div class="modal-box batch-modal-box">
+      <div class="modal-header">
+        <div>
+          <h3 id="batch-modal-title">Chi tiết đợt nhập</h3>
+          <span id="batch-modal-summary" class="muted" style="font-size:13px;"></span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button type="button" id="batch-delete-btn" class="btn btn-danger btn-sm">Xóa cả đợt</button>
+          <button type="button" id="batch-modal-close" class="modal-close" title="Đóng">&times;</button>
+        </div>
+      </div>
+
+      <!-- 1. Sửa tên đợt & ngày nhập -->
+      <form id="batch-rename-form" class="batch-edit-bar">
+        <div class="field">
+          <label for="bm-edit-name">Tên đợt nhập *</label>
+          <input type="text" id="bm-edit-name" list="materials-batch-datalist" autocomplete="off" required
+            placeholder="VD: Đợt 1, Đợt Noel...">
+        </div>
+        <div class="field">
+          <label for="bm-edit-date">Ngày nhập *</label>
+          <input type="date" id="bm-edit-date" required>
+        </div>
+        <button type="submit" id="bm-rename-btn" class="btn btn-primary">Lưu thông tin đợt</button>
+      </form>
+
+      <!-- 2. Thêm nguyên liệu ngay trong tab đợt này -->
+      <form id="batch-quick-add-form" class="quick-add-box">
+        <div style="font-weight:600; font-size:13px; margin-bottom:8px;">+ Thêm nguyên liệu vào đợt này</div>
+        <div class="batch-qa-grid">
+          <div class="field">
+            <label for="bm-qa-name">Tên nguyên liệu *</label>
+            <input type="text" id="bm-qa-name" list="materials-name-datalist" autocomplete="off" required
+              placeholder="VD: Kẽm nhung...">
+          </div>
+          <div class="field">
+            <label for="bm-qa-unit">Đơn vị</label>
+            <input type="text" id="bm-qa-unit" value="cái" placeholder="bó, gói...">
+          </div>
+          <div class="field">
+            <label for="bm-qa-price">Thành tiền (VNĐ) *</label>
+            <input type="text" inputmode="numeric" id="bm-qa-price" required placeholder="0" class="num">
+          </div>
+          <div class="field">
+            <label for="bm-qa-qty">SL mua</label>
+            <input type="number" id="bm-qa-qty" min="0" step="any" placeholder="0" class="num">
+          </div>
+          <div class="field">
+            <label for="bm-qa-note">Ghi chú</label>
+            <input type="text" id="bm-qa-note" placeholder="Tùy chọn">
+          </div>
+          <button type="submit" id="bm-qa-submit-btn" class="btn btn-primary">+ Thêm</button>
+        </div>
+      </form>
+
+      <!-- 3. Bảng nguyên liệu trong đợt (sửa / xóa từng dòng trực tiếp) -->
+      <div class="card table-wrap">
+        <table class="data-table modal-edit-table">
+          <thead>
+            <tr>
+              <th class="col-stt">STT</th>
+              <th>Tên nguyên liệu</th>
+              <th style="width:82px;">Đơn vị</th>
+              <th class="num" style="width:128px;">Thành tiền</th>
+              <th class="num" style="width:84px;">SL mua</th>
+              <th class="num" style="width:105px;">Đơn giá/ĐV</th>
+              <th>Ghi chú</th>
+              <th class="col-actions" style="width:110px;">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="batch-modal-tbody">
+            <tr>
+              <td colspan="8" class="empty-cell">Chưa có nguyên liệu nào trong đợt này.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=3"></script>
-  <script src="js/materials.js"></script>
+  <script src="js/app.js?v=10"></script>
+  <script src="js/materials.js?v=12"></script>
   <script src="js/unit_costs.js"></script>
   <script src="js/products.js"></script>
-  <script src="js/sales.js?v=4"></script>
-  <script src="js/deposits.js?v=4"></script>
-  <script src="js/revenue.js?v=4"></script>
-  <script src="js/production.js?v=6"></script>
+  <script src="js/sales.js?v=10"></script>
+  <script src="js/deposits.js?v=10"></script>
+  <script src="js/revenue.js?v=10"></script>
+  <script src="js/production.js?v=10"></script>
 </body>
 
 </html>
