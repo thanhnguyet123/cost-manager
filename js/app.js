@@ -58,6 +58,7 @@ async function loadTabData(tabName) {
   if (tabName === 'deposits' && window.DepositsPage) await window.DepositsPage.load();
   if (tabName === 'revenue' && window.RevenuePage) await window.RevenuePage.load();
   if (tabName === 'production' && window.ProductionPage) await window.ProductionPage.load();
+  if (tabName === 'inventory' && window.InventoryPage) await window.InventoryPage.load();
 }
 
 async function initAuth() {

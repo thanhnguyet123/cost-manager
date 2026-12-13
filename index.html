@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sổ Tính Cost & Doanh Thu</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 
 <body>
@@ -48,6 +48,7 @@
           <button class="nav-item" data-tab="deposits">Đã cọc</button>
           <button class="nav-item" data-tab="production">Cần làm</button>
           <button class="nav-item" data-tab="revenue">Doanh thu</button>
+          <button class="nav-item" data-tab="inventory">Tồn kho</button>
         </nav>
       </div>
       <div class="sidebar-footer">
@@ -64,8 +65,7 @@
           <div class="panel-header">
             <div>
               <h2>Sổ nhập hàng</h2>
-              <p class="muted">Bấm vào một đợt bất kỳ để mở tab thêm, sửa, xóa nguyên liệu hoặc đổi tên và ngày nhập.
-              </p>
+              <p class="muted">Bấm vào một đợt bất kỳ để mở tab thêm, sửa, xóa nguyên liệu hoặc đổi tên và ngày nhập.</p>
             </div>
             <div class="mat-header-right">
               <div class="summary-strip">
@@ -97,8 +97,8 @@
             </div>
           </div>
 
-          <div id="materials-view-container" class="card table-wrap">
-            <div class="empty-cell">Đang tải dữ liệu...</div>
+          <div id="materials-view-container" class="sales-group-list">
+            <div class="card empty-cell">Đang tải dữ liệu...</div>
           </div>
         </section>
 
@@ -485,6 +485,76 @@
           </div>
         </section>
 
+        <!-- TRANG: TỒN KHO & VỐN CHẾT -->
+        <section id="tab-inventory" class="tab-panel hidden">
+          <div class="panel-header">
+            <div>
+              <h2>Tồn kho & Theo dõi vốn chết</h2>
+              <p class="muted">Chỉ trừ kho với các đơn đã tick hoàn thành trong Cần làm hoặc đã tính Doanh thu. Đã loại
+                trừ: Kẽm, Charm nhỏ hơn, Dây thừng, Mắt, Bìa cứng, Bông tuyết, Pompom và Ribbon.</p>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="stat-label">Tổng vốn đã nhập (tính tồn)</span>
+              <strong id="inv-total-imported" class="kpi-value num">0 đ</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Tổng vốn đang tồn kho</span>
+              <strong id="inv-total-stock-value" class="kpi-value num">0 đ</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Vốn nằm im (dùng &lt; 25%)</span>
+              <strong id="inv-dead-capital" class="kpi-value num error-text">0 đ</strong>
+            </div>
+            <div class="card kpi-card">
+              <span class="stat-label">Nguyên liệu chưa dùng (0%)</span>
+              <strong id="inv-unused-count" class="kpi-value num">0 loại</strong>
+            </div>
+          </div>
+
+          <div id="inv-dead-alert" class="card inv-alert-box hidden"></div>
+
+          <div class="toolbar sales-toolbar">
+            <div class="sales-search-wrap">
+              <input type="search" id="inv-search" class="search-input"
+                placeholder="Tìm tên nguyên liệu, trạng thái...">
+              <span id="inv-status" class="muted"></span>
+            </div>
+            <div class="view-switcher" id="inv-filter-switcher">
+              <button type="button" class="view-btn active" data-mode="least-used">Ít dùng nhất</button>
+              <button type="button" class="view-btn" data-mode="top-dead-money">Vốn tồn lớn nhất</button>
+              <button type="button" class="view-btn" data-mode="unused">Chưa dùng (0%)</button>
+              <button type="button" class="view-btn" data-mode="low-stock">Sắp hết / Âm kho</button>
+            </div>
+          </div>
+
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-stt">STT</th>
+                  <th>Nguyên liệu</th>
+                  <th class="col-unit">Đơn vị</th>
+                  <th class="num col-qty">Đã nhập</th>
+                  <th class="num col-qty">Dùng (Đơn)</th>
+                  <th class="num col-qty">Làm mẫu</th>
+                  <th class="num col-qty">Tồn kho</th>
+                  <th style="width:140px;">Tỷ lệ đã dùng</th>
+                  <th class="num col-total">Vốn đang tồn</th>
+                  <th class="col-actions">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody id="inventory-tbody">
+                <tr>
+                  <td colspan="10" class="empty-cell">Đang tải dữ liệu...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
       </div>
     </main>
   </div>
@@ -694,7 +764,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=10"></script>
+  <script src="js/app.js?v=18"></script>
   <script src="js/materials.js?v=14"></script>
   <script src="js/unit_costs.js"></script>
   <script src="js/products.js"></script>
@@ -702,6 +772,7 @@
   <script src="js/deposits.js?v=10"></script>
   <script src="js/revenue.js?v=10"></script>
   <script src="js/production.js?v=10"></script>
+  <script src="js/inventory.js?v=18"></script>
 </body>
 
 </html>
