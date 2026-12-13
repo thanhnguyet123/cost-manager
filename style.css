@@ -1496,3 +1496,335 @@ input.deposit-input:focus {
     background: #F8FAFC;
     border-top: 2px solid var(--border-strong);
 }
+/* ==================== RESPONSIVE MOBILE CHO CÁC MODAL / TAB CHỈNH SỬA ==================== */
+@media (max-width: 768px) {
+    /* 1. Khung modal rộng thoáng, cuộn mượt trên điện thoại */
+    .modal-overlay {
+        padding: 8px;
+        align-items: flex-start;
+    }
+
+    .modal-box,
+    .customer-modal-box,
+    .batch-modal-box {
+        width: 100%;
+        max-width: 100%;
+        max-height: 92vh;
+        padding: 14px;
+        border-radius: 12px;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .modal-header {
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+    }
+
+    /* Tránh trình duyệt điện thoại tự zoom khi bấm vào ô nhập */
+    .modal-box input,
+    .modal-box select,
+    .modal-box button {
+        font-size: 15px;
+    }
+
+    /* 2. Xếp dọc gọn các form Sửa thông tin & Thêm nhanh trong modal */
+    .customer-edit-bar,
+    .quick-add-grid,
+    .batch-edit-bar,
+    .batch-qa-grid,
+    .prod-top-grid {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+    }
+
+    .customer-edit-bar .btn,
+    .quick-add-grid .btn,
+    .batch-edit-bar .btn,
+    .batch-qa-grid .btn {
+        width: 100%;
+        height: 40px;
+    }
+
+    /* Thanh tiêu đề Đợt bên trong modal */
+    .modal-box .batch-subbar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 10px 12px;
+    }
+
+    .modal-box .batch-subbar > div {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+    }
+
+    /* 3. Chuyển bảng sửa (.modal-edit-table) thành dạng thẻ 2 cột dễ nhập */
+    .modal-box .table-wrap {
+        overflow-x: visible;
+        border: none;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .modal-edit-table,
+    .modal-edit-table tbody {
+        display: block;
+        width: 100%;
+    }
+
+    .modal-edit-table thead {
+        display: none;
+    }
+
+    .modal-edit-table tbody tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding: 12px;
+        margin-bottom: 10px;
+        background: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .modal-edit-table tbody td {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        width: auto !important;
+        padding: 0 !important;
+        border: none !important;
+        text-align: left !important;
+    }
+
+    .modal-edit-table .table-input {
+        width: 100% !important;
+        height: 38px;
+        padding: 6px 10px;
+        box-sizing: border-box;
+    }
+
+    .modal-edit-table .modal-row-actions {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .modal-edit-table .modal-row-actions .btn {
+        height: 38px;
+        padding: 0 14px;
+    }
+
+    /* --- Gán nhãn & bố cục riêng cho Modal Chi tiết khách hàng (7 cột) --- */
+    #customer-detail-modal .modal-edit-table td:nth-child(1) { grid-column: 1 / -1; }
+    #customer-detail-modal .modal-edit-table td:nth-child(1)::before { content: "Sản phẩm"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #customer-detail-modal .modal-edit-table td:nth-child(2)::before { content: "Số lượng (SL)"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #customer-detail-modal .modal-edit-table td:nth-child(3)::before { content: "Giá bán (VNĐ)"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #customer-detail-modal .modal-edit-table td:nth-child(4)::before { content: "Giá Cost (VNĐ)"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #customer-detail-modal .modal-edit-table td:nth-child(5)::before { content: "Thành tiền"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #customer-detail-modal .modal-edit-table td:nth-child(5) {
+        justify-content: center;
+        padding: 6px 10px !important;
+        background: #F8FAFC;
+        border-radius: 8px;
+        font-size: 15px;
+    }
+    #customer-detail-modal .modal-edit-table td:nth-child(6) { grid-column: 1 / -1; }
+    #customer-detail-modal .modal-edit-table td:nth-child(6)::before { content: "Ghi chú"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #customer-detail-modal .modal-edit-table td:nth-child(7) { grid-column: 1 / -1; margin-top: 2px; }
+
+    /* --- Gán nhãn & bố cục riêng cho Modal Chi tiết đợt nhập hàng (8 cột) --- */
+    #batch-detail-modal .modal-edit-table td:nth-child(1) { display: none; }
+    #batch-detail-modal .modal-edit-table td:nth-child(2) { grid-column: 1 / -1; }
+    #batch-detail-modal .modal-edit-table td:nth-child(2)::before { content: "Tên nguyên liệu"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #batch-detail-modal .modal-edit-table td:nth-child(3)::before { content: "Đơn vị"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #batch-detail-modal .modal-edit-table td:nth-child(4)::before { content: "Thành tiền (VNĐ)"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #batch-detail-modal .modal-edit-table td:nth-child(5)::before { content: "SL mua"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #batch-detail-modal .modal-edit-table td:nth-child(6)::before { content: "Đơn giá / ĐV"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #batch-detail-modal .modal-edit-table td:nth-child(7) { grid-column: 1 / -1; }
+    #batch-detail-modal .modal-edit-table td:nth-child(7)::before { content: "Ghi chú"; font-size: 12px; font-weight: 600; color: var(--muted); }
+    #batch-detail-modal .modal-edit-table td:nth-child(8) { grid-column: 1 / -1; margin-top: 2px; }
+}
+/* ==================== RESPONSIVE MOBILE CHO BÁN HÀNG, ĐÃ CỌC & DOANH THU ==================== */
+@media (max-width: 768px) {
+    /* 1. Thanh tìm kiếm & nút chuyển chế độ ngoài trang chính */
+    .sales-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .sales-search-wrap {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .sales-search-wrap .search-input {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .view-switcher {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+        gap: 6px;
+    }
+
+    .view-switcher .view-btn {
+        flex: 1 1 auto;
+        text-align: center;
+        padding: 8px 10px;
+        font-size: 13px;
+    }
+
+    /* 2. Header thẻ khách / thẻ đợt / thẻ doanh thu */
+    .group-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 12px;
+    }
+
+    .group-title-wrap {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .group-total,
+    .rev-header-summary {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+    }
+
+    /* 3. Thanh Giảm giá / Cọc / Còn lại / Đã thanh toán của từng đợt */
+    .batch-subbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 10px 12px;
+    }
+
+    .batch-payment-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .batch-payment-bar .deposit-wrap {
+        flex: 1 1 calc(50% - 4px);
+        justify-content: space-between;
+    }
+
+    .batch-payment-bar .deposit-input {
+        width: 96px;
+        height: 34px;
+        font-size: 14px;
+    }
+
+    .batch-payment-bar .paid-toggle {
+        padding: 6px 10px;
+        font-size: 13px;
+    }
+
+    /* 4. Dòng tiêu đề từng khách hàng trong trang Doanh thu */
+    .rev-customer-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    .rev-customer-right {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 4px;
+        border-top: 1px dashed var(--border);
+    }
+
+    /* 5. Bảng ngoài trang chính chuyển thành dạng thẻ (trừ bảng trong modal đã tối ưu riêng) */
+    .main-content .table-wrap:not(.modal-box .table-wrap) {
+        overflow-x: visible;
+        background: transparent;
+        border: none;
+        box-shadow: none;
+    }
+
+    .main-content .data-table:not(.modal-edit-table),
+    .main-content .data-table:not(.modal-edit-table) tbody {
+        display: block;
+        width: 100%;
+    }
+
+    .main-content .data-table:not(.modal-edit-table) thead {
+        display: none;
+    }
+
+    /* Từng dòng sản phẩm trên Bán hàng & Đã cọc */
+    .main-content .data-table:not(.modal-edit-table) tbody tr:not(.rev-customer-row):not(.rev-total-row) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 12px;
+        padding: 12px;
+        margin: 8px;
+        background: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+    }
+
+    .main-content .data-table:not(.modal-edit-table) tbody td:not(.rev-customer-row td):not(.rev-total-row td) {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: auto !important;
+        padding: 2px 0 !important;
+        border: none !important;
+        text-align: left !important;
+        font-size: 13px;
+    }
+
+    /* Cột đầu tiên (Khách hàng hoặc Sản phẩm) trải full hàng ngang */
+    .main-content .data-table:not(.modal-edit-table) tbody tr:not(.rev-customer-row):not(.rev-total-row) td:first-child {
+        grid-column: 1 / -1;
+        padding-bottom: 6px !important;
+        border-bottom: 1px dashed var(--border) !important;
+    }
+
+    /* Dòng TỔNG NGÀY trong trang Doanh thu */
+    .main-content .data-table tbody tr.rev-total-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 12px;
+        padding: 12px;
+        margin: 8px;
+        background: #F1F5F9;
+        border: 1px solid var(--border-strong);
+        border-radius: 10px;
+    }
+
+    .main-content .data-table tbody tr.rev-total-row td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: auto !important;
+        padding: 2px 0 !important;
+        border: none !important;
+        text-align: left !important;
+    }
+
+    .main-content .data-table tbody tr.rev-total-row td:first-child {
+        grid-column: 1 / -1;
+        padding-bottom: 6px !important;
+        border-bottom: 1px solid var(--border) !important;
+    }
+}
