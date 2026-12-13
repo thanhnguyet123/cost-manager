@@ -715,9 +715,14 @@ window.SalesPage = (() => {
     const ids = idsCsv.split(',').filter(Boolean);
     if (!ids.length) return;
 
+    const paidDate = isPaid ? getTodayISO() : null;
+
     const { error } = await db
       .from('sales')
-      .update({ is_paid: isPaid })
+      .update({
+        is_paid: isPaid,
+        completed_at: paidDate
+      })
       .in('id', ids);
 
     if (error) {
@@ -725,7 +730,11 @@ window.SalesPage = (() => {
       return;
     }
 
-    App.toast(isPaid ? 'Đã đánh dấu Đã thanh toán (đã cộng vào Doanh thu)' : 'Đã chuyển về Chưa thanh toán');
+    App.toast(
+      isPaid
+        ? `Đã đánh dấu Đã thanh toán ngày ${formatDateVN(paidDate)} (đã cộng vào Doanh thu)`
+        : 'Đã chuyển về Chưa thanh toán'
+    );
     await load();
     await refreshSiblingViews();
   }

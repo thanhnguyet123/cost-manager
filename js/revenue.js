@@ -1,240 +1,376 @@
 window.RevenuePage = (() => {
-  let paidSales = [];
-  let prodCostMap = {};
+  let rawSales = [];
+  let dateMode = 'order'; // 'order' (Ngày đặt ở trên, Ngày TT ở dưới) | 'completed' (đảo ngược)
 
+  const containerEl = document.getElementById('revenue-by-date-container');
   const searchInput = document.getElementById('rev-search');
   const dateFilterEl = document.getElementById('rev-date-filter');
+  const viewSwitcherEl = document.getElementById('revenue-view-switcher');
+
+  const labelQtyEl = document.getElementById('rev-label-qty');
+  const labelSalesEl = document.getElementById('rev-label-sales');
+  const labelCostEl = document.getElementById('rev-label-cost');
+  const labelProfitEl = document.getElementById('rev-label-profit');
+
   const totalQtyEl = document.getElementById('rev-total-qty');
   const totalSalesEl = document.getElementById('rev-total-sales');
   const totalCostEl = document.getElementById('rev-total-cost');
   const totalProfitEl = document.getElementById('rev-total-profit');
-  const containerEl = document.getElementById('revenue-by-date-container');
 
   function formatDateVN(isoDate) {
-    if (!isoDate) return '';
-    const [y, m, d] = isoDate.split('-');
+    if (!isoDate) return '—';
+    const [y, m, d] = String(isoDate).split('-');
     return d && m && y ? `${d}/${m}/${y}` : isoDate;
   }
 
-  function makeBatchKey(s) {
-    const name = (s.customer_name || '').trim().toLowerCase();
-    const contact = (s.customer_contact || '').trim().toLowerCase();
-    const type = s.customer_type === 'wholesale' ? 'wholesale' : 'retail';
-    const date = s.sold_at || '';
-    return `${name}||${contact}||${type}||${date}`;
+  function getPrimaryDate(sale) {
+    if (dateMode === 'completed') {
+      return sale.completed_at || sale.sold_at || '';
+    }
+    return sale.sold_at || '';
   }
 
-  function calcDiscountForList(list, fullBatchGrossMap, batchDiscountMap, hasKeyword) {
-    const subsetBatchGross = {};
-    list.forEach((s) => {
-      const bKey = makeBatchKey(s);
-      const rev = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
-      subsetBatchGross[bKey] = (subsetBatchGross[bKey] || 0) + rev;
-    });
-
-    let totalDiscount = 0;
-    Object.entries(subsetBatchGross).forEach(([bKey, subGross]) => {
-      const rawDiscount = batchDiscountMap[bKey] || 0;
-      if (rawDiscount <= 0) return;
-      const fullGross = fullBatchGrossMap[bKey] || 0;
-      const ratio = hasKeyword && fullGross > 0 ? (subGross / fullGross) : 1;
-      totalDiscount += Math.min(subGross, rawDiscount * ratio);
-    });
-    return totalDiscount;
+  function getCustomerDisplay(sale) {
+    const name = (sale.customer_name || '').trim() || 'Khách lẻ';
+    const contact = (sale.customer_contact || '').trim();
+    const type = sale.customer_type === 'wholesale' ? 'wholesale' : 'retail';
+    const key = `${name.toLowerCase()}||${contact.toLowerCase()}||${type}`;
+    return { key, name, contact, type };
   }
 
   async function load() {
     if (!containerEl) return;
 
-    const [matRes, prodRes, saleRes] = await Promise.all([
-      db.from('material_costs').select('id, unit_cost'),
-      db.from('products').select('id, name, product_materials(material_id, quantity)'),
-      db.from('sales')
-        .select('*, products(name)')
-        .eq('is_paid', true)
-        .order('sold_at', { ascending: false })
-    ]);
+    const { data, error } = await db
+      .from('sales')
+      .select(`
+        id,
+        product_id,
+        quantity_sold,
+        unit_selling_price,
+        unit_cost_snapshot,
+        discount_amount,
+        sold_at,
+        completed_at,
+        customer_name,
+        customer_contact,
+        customer_type,
+        is_paid,
+        products ( name )
+      `)
+      .eq('is_paid', true)
+      .order('sold_at', { ascending: false });
 
-    if (matRes.error || prodRes.error || saleRes.error) {
-      const msg = matRes.error?.message || prodRes.error?.message || saleRes.error?.message;
-      containerEl.innerHTML = `<div class="card empty-cell">Lỗi tải dữ liệu: ${App.escapeHtml(msg)}</div>`;
+    if (error) {
+      containerEl.innerHTML = `<div class="card empty-cell">Lỗi tải dữ liệu doanh thu: ${App.escapeHtml(error.message)}</div>`;
       return;
     }
 
-    const matPriceMap = {};
-    (matRes.data || []).forEach((m) => {
-      matPriceMap[m.id] = Number(m.unit_cost) || 0;
-    });
-
-    prodCostMap = {};
-    (prodRes.data || []).forEach((p) => {
-      prodCostMap[p.id] = (p.product_materials || []).reduce(
-        (sum, pm) => sum + (matPriceMap[pm.material_id] || 0) * (Number(pm.quantity) || 0),
-        0
-      );
-    });
-
-    paidSales = saleRes.data || [];
-    renderDateFilter();
+    rawSales = (data || []).filter((s) => s.is_paid === true);
+    populateDateFilter();
     render();
   }
 
-  function renderDateFilter() {
+  function populateDateFilter() {
     if (!dateFilterEl) return;
-    const currentSelected = dateFilterEl.value;
-    const uniqueDatesDesc = [...new Set(paidSales.map((s) => s.sold_at).filter(Boolean))]
-      .sort()
-      .reverse();
+    const prevValue = dateFilterEl.value;
 
-    const opts = ['<option value="">-- Tất cả các ngày --</option>'];
-    uniqueDatesDesc.forEach((dateStr) => {
-      opts.push(`<option value="${dateStr}">Ngày ${formatDateVN(dateStr)}</option>`);
-    });
+    const uniqueDates = [...new Set(rawSales.map(getPrimaryDate).filter(Boolean))]
+      .sort((a, b) => b.localeCompare(a));
 
-    dateFilterEl.innerHTML = opts.join('');
-    if (currentSelected && uniqueDatesDesc.includes(currentSelected)) {
-      dateFilterEl.value = currentSelected;
+    const placeholder = dateMode === 'order'
+      ? '-- Tất cả ngày đặt --'
+      : '-- Tất cả ngày thanh toán --';
+
+    dateFilterEl.innerHTML = `
+      <option value="">${placeholder}</option>
+      ${uniqueDates.map((d) => `<option value="${d}">${formatDateVN(d)}</option>`).join('')}
+    `;
+
+    if (prevValue && uniqueDates.includes(prevValue)) {
+      dateFilterEl.value = prevValue;
     } else {
       dateFilterEl.value = '';
     }
   }
 
+  function updateKpiLabels(selectedDate) {
+    const suffix = selectedDate ? ` (${formatDateVN(selectedDate)})` : '';
+    if (labelQtyEl) labelQtyEl.textContent = `Tổng số lượng đã bán${suffix}`;
+    if (labelSalesEl) labelSalesEl.textContent = `Tổng doanh thu${suffix}`;
+    if (labelCostEl) labelCostEl.textContent = `Tổng giá vốn (Cost)${suffix}`;
+    if (labelProfitEl) labelProfitEl.textContent = `Tổng lợi nhuận${suffix}`;
+  }
+
   function render() {
     if (!containerEl) return;
 
-    const selectedDate = dateFilterEl ? dateFilterEl.value : '';
     const keyword = (searchInput?.value || '').trim().toLowerCase();
-    const hasKeyword = Boolean(keyword);
+    const selectedDate = dateFilterEl?.value || '';
 
-    // Tính tổng tiền hàng và mức giảm giá duy nhất cho từng đợt của mỗi khách
-    const fullBatchGrossMap = {};
-    const batchDiscountMap = {};
-    paidSales.forEach((s) => {
-      const bKey = makeBatchKey(s);
-      const rev = (Number(s.unit_selling_price) || 0) * (Number(s.quantity_sold) || 0);
-      fullBatchGrossMap[bKey] = (fullBatchGrossMap[bKey] || 0) + rev;
-      batchDiscountMap[bKey] = Math.max(batchDiscountMap[bKey] || 0, Number(s.discount_amount) || 0);
-    });
+    updateKpiLabels(selectedDate);
 
-    const filtered = paidSales.filter((s) => {
-      if (selectedDate && s.sold_at !== selectedDate) return false;
+    const filtered = rawSales.filter((s) => {
+      const pDate = getPrimaryDate(s);
+      if (selectedDate && pDate !== selectedDate) return false;
       if (!keyword) return true;
 
-      const prodName = (s.products?.name || '(Sản phẩm đã xóa)').toLowerCase();
-      const isoDate = (s.sold_at || '').toLowerCase();
-      const vnDate = formatDateVN(s.sold_at).toLowerCase();
-      return prodName.includes(keyword) || isoDate.includes(keyword) || vnDate.includes(keyword);
+      const prodName = (s.products?.name || '').toLowerCase();
+      const custName = (s.customer_name || '').toLowerCase();
+      const custContact = (s.customer_contact || '').toLowerCase();
+      const soldVN = formatDateVN(s.sold_at).toLowerCase();
+      const compVN = formatDateVN(s.completed_at).toLowerCase();
+
+      return (
+        prodName.includes(keyword) ||
+        custName.includes(keyword) ||
+        custContact.includes(keyword) ||
+        (s.sold_at || '').includes(keyword) ||
+        (s.completed_at || '').includes(keyword) ||
+        soldVN.includes(keyword) ||
+        compVN.includes(keyword)
+      );
     });
 
-    if (filtered.length === 0) {
-      if (totalQtyEl) totalQtyEl.textContent = '0';
-      if (totalSalesEl) totalSalesEl.textContent = '0 đ';
-      if (totalCostEl) totalCostEl.textContent = '0 đ';
-      if (totalProfitEl) totalProfitEl.textContent = '0 đ';
-      containerEl.innerHTML = '<div class="card empty-cell">Chưa có đơn hàng nào đã thanh toán.</div>';
-      return;
-    }
-
-    let grandQty = 0;
-    let grandGrossSales = 0;
-    let grandCost = 0;
+    // Nhóm cấp 1: Theo Ngày đặt (hoặc Ngày thanh toán nếu đổi chế độ)
+    const dayMap = new Map();
 
     filtered.forEach((s) => {
+      const dayKey = getPrimaryDate(s) || 'unknown';
       const qty = Number(s.quantity_sold) || 0;
-      const revenue = (Number(s.unit_selling_price) || 0) * qty;
-      const snapCost = Number(s.unit_cost_snapshot) || 0;
-      const unitCost = snapCost > 0 ? snapCost : (prodCostMap[s.product_id] || 0);
-      const cost = unitCost * qty;
+      const sellPrice = Number(s.unit_selling_price) || 0;
+      const costPrice = Number(s.unit_cost_snapshot) || 0;
+      const rowDiscount = Number(s.discount_amount) || 0;
 
-      grandQty += qty;
-      grandGrossSales += revenue;
-      grandCost += cost;
+      const grossSales = qty * sellPrice;
+      const costAmt = qty * costPrice;
+
+      if (!dayMap.has(dayKey)) {
+        dayMap.set(dayKey, {
+          date: dayKey,
+          customersMap: new Map(),
+          totalQty: 0,
+          totalSales: 0,
+          totalCost: 0,
+          totalProfit: 0,
+          totalDiscount: 0
+        });
+      }
+
+      const dayGroup = dayMap.get(dayKey);
+
+      // Nhóm cấp 2: Theo từng Khách hàng trong ngày (tên khách hiện 1 lần)
+      const cust = getCustomerDisplay(s);
+      if (!dayGroup.customersMap.has(cust.key)) {
+        dayGroup.customersMap.set(cust.key, {
+          ...cust,
+          orderDates: new Set(),
+          completedDates: new Set(),
+          batchesMap: new Map(), // Gom theo sold_at để lấy đúng 1 lần discount_amount mỗi đợt
+          productsMap: new Map(),
+          totalQty: 0,
+          grossSales: 0,
+          totalDiscount: 0,
+          totalSales: 0,
+          totalCost: 0,
+          totalProfit: 0
+        });
+      }
+
+      const custGroup = dayGroup.customersMap.get(cust.key);
+      if (s.sold_at) custGroup.orderDates.add(s.sold_at);
+      if (s.completed_at) custGroup.completedDates.add(s.completed_at);
+
+      custGroup.totalQty += qty;
+      custGroup.grossSales += grossSales;
+      custGroup.totalCost += costAmt;
+
+      // Ghi nhận tiền giảm giá theo từng đợt (sold_at) để không bị trừ lặp trên nhiều dòng SP
+      const batchKey = s.sold_at || 'unknown';
+      if (!custGroup.batchesMap.has(batchKey)) {
+        custGroup.batchesMap.set(batchKey, { grossSales: 0, discount: 0 });
+      }
+      const batchRec = custGroup.batchesMap.get(batchKey);
+      batchRec.grossSales += grossSales;
+      if (rowDiscount > batchRec.discount) batchRec.discount = rowDiscount;
+
+      // Nhóm cấp 3: Gom sản phẩm trùng nhau của cùng 1 khách
+      const prodName = s.products?.name || 'Sản phẩm đã xóa';
+      const prodKey = s.product_id || prodName.toLowerCase();
+
+      if (!custGroup.productsMap.has(prodKey)) {
+        custGroup.productsMap.set(prodKey, {
+          name: prodName,
+          qty: 0,
+          sales: 0,
+          cost: 0,
+          profit: 0
+        });
+      }
+
+      const prodGroup = custGroup.productsMap.get(prodKey);
+      prodGroup.qty += qty;
+      prodGroup.sales += grossSales;
+      prodGroup.cost += costAmt;
+      prodGroup.profit += grossSales - costAmt;
     });
 
-    const grandDiscount = calcDiscountForList(filtered, fullBatchGrossMap, batchDiscountMap, hasKeyword);
-    const grandNetSales = Math.max(0, grandGrossSales - grandDiscount);
-    const grandProfit = grandNetSales - grandCost;
+    // Chốt tổng doanh thu / giảm giá / lợi nhuận cho từng khách và từng ngày
+    dayMap.forEach((dayGroup) => {
+      dayGroup.customersMap.forEach((custGroup) => {
+        let custDiscount = 0;
+        custGroup.batchesMap.forEach((b) => {
+          custDiscount += Math.min(b.grossSales, b.discount);
+        });
+
+        custGroup.totalDiscount = custDiscount;
+        custGroup.totalSales = Math.max(0, custGroup.grossSales - custDiscount);
+        custGroup.totalProfit = custGroup.totalSales - custGroup.totalCost;
+
+        dayGroup.totalQty += custGroup.totalQty;
+        dayGroup.totalDiscount += custGroup.totalDiscount;
+        dayGroup.totalSales += custGroup.totalSales;
+        dayGroup.totalCost += custGroup.totalCost;
+        dayGroup.totalProfit += custGroup.totalProfit;
+      });
+    });
+
+    const days = Array.from(dayMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+
+    // Cập nhật 4 thẻ KPI tổng
+    const grandQty = days.reduce((sum, d) => sum + d.totalQty, 0);
+    const grandSales = days.reduce((sum, d) => sum + d.totalSales, 0);
+    const grandCost = days.reduce((sum, d) => sum + d.totalCost, 0);
+    const grandProfit = days.reduce((sum, d) => sum + d.totalProfit, 0);
 
     if (totalQtyEl) totalQtyEl.textContent = App.formatNumber(grandQty);
-    if (totalSalesEl) totalSalesEl.textContent = App.formatVND(grandNetSales);
+    if (totalSalesEl) totalSalesEl.textContent = App.formatVND(grandSales);
     if (totalCostEl) totalCostEl.textContent = App.formatVND(grandCost);
     if (totalProfitEl) totalProfitEl.textContent = App.formatVND(grandProfit);
 
-    const uniqueDatesDesc = [...new Set(filtered.map((s) => s.sold_at))].sort().reverse();
+    if (days.length === 0) {
+      containerEl.innerHTML = '<div class="card empty-cell">Chưa có đơn hàng đã thanh toán nào phù hợp.</div>';
+      return;
+    }
 
-    containerEl.innerHTML = uniqueDatesDesc.map((dateStr) => {
-      const daySales = filtered.filter((s) => s.sold_at === dateStr);
-      const byProduct = new Map();
-      let dayQty = 0;
-      let dayGrossTotal = 0;
-      let dayCostTotal = 0;
+    containerEl.innerHTML = days.map((day) => {
+      const customers = Array.from(day.customersMap.values())
+        .sort((a, b) => b.totalSales - a.totalSales || a.name.localeCompare(b.name, 'vi'));
 
-      daySales.forEach((s) => {
-        const key = s.product_id || 'deleted';
-        const name = s.products?.name || '(Sản phẩm đã xóa)';
-        const qty = Number(s.quantity_sold) || 0;
-        const revenue = (Number(s.unit_selling_price) || 0) * qty;
-        const snapCost = Number(s.unit_cost_snapshot) || 0;
-        const unitCost = snapCost > 0 ? snapCost : (prodCostMap[s.product_id] || 0);
-        const cost = unitCost * qty;
+      const totalProductRows = customers.reduce((sum, c) => sum + c.productsMap.size, 0);
+      const dayMargin = day.totalSales > 0 ? ((day.totalProfit / day.totalSales) * 100).toFixed(1) : '0.0';
+      const dayTitle = day.date === 'unknown' ? 'Chưa có ngày' : `Ngày ${formatDateVN(day.date)}`;
+      const modeTag = dateMode === 'order' ? 'Ngày đặt' : 'Thanh toán';
 
-        if (!byProduct.has(key)) {
-          byProduct.set(key, { name, qty: 0, revenue: 0, cost: 0 });
+      let stt = 0;
+      const bodyRowsHtml = customers.map((c) => {
+        const typeLabel = c.type === 'wholesale' ? 'Khách sỉ' : 'Khách lẻ';
+        const typeClass = c.type === 'wholesale' ? 'rev-badge-wholesale' : 'rev-badge-retail';
+
+        let secondaryDateHtml = '';
+        if (dateMode === 'order') {
+          const compList = Array.from(c.completedDates).sort().map(formatDateVN).join(', ');
+          secondaryDateHtml = compList
+            ? `<span class="rev-meta-chip">Thanh toán: ${compList}</span>`
+            : `<span class="rev-meta-chip">Thanh toán: —</span>`;
+        } else {
+          const orderList = Array.from(c.orderDates).sort().map(formatDateVN).join(', ');
+          if (orderList) {
+            secondaryDateHtml = `<span class="rev-meta-chip">Đặt ngày: ${orderList}</span>`;
+          }
         }
-        const item = byProduct.get(key);
-        item.qty += qty;
-        item.revenue += revenue;
-        item.cost += cost;
 
-        dayQty += qty;
-        dayGrossTotal += revenue;
-        dayCostTotal += cost;
-      });
-
-      const dayDiscount = calcDiscountForList(daySales, fullBatchGrossMap, batchDiscountMap, hasKeyword);
-      const dayNetTotal = Math.max(0, dayGrossTotal - dayDiscount);
-      const dayProfit = dayNetTotal - dayCostTotal;
-      const dayMargin = dayNetTotal > 0 ? ((dayProfit / dayNetTotal) * 100).toFixed(1) : '0.0';
-      const rows = Array.from(byProduct.values()).sort((a, b) => b.revenue - a.revenue);
-
-      const rowsHtml = rows.map((r, idx) => {
-        const profit = r.revenue - r.cost;
-        const margin = r.revenue > 0 ? ((profit / r.revenue) * 100).toFixed(1) : '0.0';
-
-        return `
-          <tr>
-            <td class="col-stt">${idx + 1}</td>
-            <td><strong>${App.escapeHtml(r.name)}</strong></td>
-            <td class="num col-qty">${App.formatNumber(r.qty)}</td>
-            <td class="num col-total">${App.formatVND(r.revenue)}</td>
-            <td class="num col-total muted">${App.formatVND(r.cost)}</td>
-            <td class="num col-total ${profit < 0 ? 'error-text' : 'accent-text'}">${App.formatVND(profit)}</td>
-            <td class="num col-unit">${margin}%</td>
+        const customerHeaderRow = `
+          <tr class="rev-customer-row">
+            <td colspan="7">
+              <div class="rev-customer-bar">
+                <div class="rev-customer-left">
+                  <strong class="rev-customer-name">${App.escapeHtml(c.name)}</strong>
+                  ${c.contact ? `<span class="muted">(${App.escapeHtml(c.contact)})</span>` : ''}
+                  <span class="badge ${typeClass}">${typeLabel}</span>
+                  ${secondaryDateHtml}
+                </div>
+                <div class="rev-customer-right num">
+                  <span class="muted">SL: <strong>${App.formatNumber(c.totalQty)}</strong></span>
+                  <span class="muted">DT: <strong>${App.formatVND(c.totalSales)}</strong></span>
+                  <span class="accent-text">Lãi: <strong>${App.formatVND(c.totalProfit)}</strong></span>
+                </div>
+              </div>
+            </td>
           </tr>
         `;
+
+        const products = Array.from(c.productsMap.values())
+          .sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name, 'vi'));
+
+        const productRows = products.map((p) => {
+          stt += 1;
+          const margin = p.sales > 0 ? ((p.profit / p.sales) * 100).toFixed(1) : '0.0';
+
+          return `
+            <tr>
+              <td class="col-stt muted">${stt}</td>
+              <td><strong>${App.escapeHtml(p.name)}</strong></td>
+              <td class="num col-qty">${App.formatNumber(p.qty)}</td>
+              <td class="num col-price"><strong>${App.formatVND(p.sales)}</strong></td>
+              <td class="num col-price muted">${App.formatVND(p.cost)}</td>
+              <td class="num col-price accent-text" style="font-weight:700;">${App.formatVND(p.profit)}</td>
+              <td class="num col-qty">${margin}%</td>
+            </tr>
+          `;
+        }).join('');
+
+        const discountRow = c.totalDiscount > 0
+          ? `
+            <tr>
+              <td class="col-stt"></td>
+              <td class="muted"><em>Giảm giá đơn hàng</em></td>
+              <td class="num col-qty muted">—</td>
+              <td class="num col-price error-text">-${App.formatVND(c.totalDiscount)}</td>
+              <td class="num col-price muted">0 đ</td>
+              <td class="num col-price error-text">-${App.formatVND(c.totalDiscount)}</td>
+              <td class="num col-qty muted">—</td>
+            </tr>
+          `
+          : '';
+
+        return customerHeaderRow + productRows + discountRow;
       }).join('');
 
-      const discountRowHtml = dayDiscount > 0 ? `
-        <tr>
-          <td colspan="3" class="muted">Giảm giá cho khách</td>
-          <td class="num col-total error-text">-${App.formatVND(dayDiscount)}</td>
-          <td class="num col-total muted">0 đ</td>
-          <td class="num col-total error-text">-${App.formatVND(dayDiscount)}</td>
-          <td class="num col-unit"></td>
+      const cardPaidDates = [...new Set(
+        customers.flatMap((c) => Array.from(c.completedDates))
+      )].sort();
+
+      let footerLabel = `TỔNG ${dayTitle.toUpperCase()}`;
+      if (dateMode === 'order' && cardPaidDates.length > 0) {
+        const paidDatesText = cardPaidDates.map(formatDateVN).join(', ');
+        footerLabel = cardPaidDates.length === 1
+          ? `TỔNG NGÀY ${paidDatesText}`
+          : `TỔNG (TT: ${paidDatesText})`;
+      }
+
+      const footerRowHtml = `
+        <tr class="rev-total-row">
+          <td colspan="2"><strong>${footerLabel}</strong></td>
+          <td class="num col-qty"><strong>${App.formatNumber(day.totalQty)}</strong></td>
+          <td class="num col-price"><strong>${App.formatVND(day.totalSales)}</strong></td>
+          <td class="num col-price"><strong>${App.formatVND(day.totalCost)}</strong></td>
+          <td class="num col-price accent-text"><strong>${App.formatVND(day.totalProfit)}</strong></td>
+          <td class="num col-qty"><strong>${dayMargin}%</strong></td>
         </tr>
-      ` : '';
+      `;
 
       return `
-        <div class="group-card">
+        <div class="group-card rev-day-card">
           <div class="group-header">
             <div class="group-title-wrap">
-              <span class="group-title">Ngày ${formatDateVN(dateStr)}</span>
-              <span class="badge">${rows.length} SP, SL ${App.formatNumber(dayQty)}</span>
-              ${dayDiscount > 0 ? `<span class="badge">Giảm: -${App.formatVND(dayDiscount)}</span>` : ''}
+              <span class="group-title">${dayTitle}</span>
+              <span class="badge">${modeTag}</span>
+              <span class="badge">${customers.length} khách · ${totalProductRows} SP, SL ${App.formatNumber(day.totalQty)}</span>
             </div>
-            <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-              <span class="muted" style="font-size:13px;">Doanh thu: <strong class="num" style="color:var(--text);">${App.formatVND(dayNetTotal)}</strong></span>
-              <span class="group-total num ${dayProfit < 0 ? 'error-text' : 'accent-text'}">Lãi: ${App.formatVND(dayProfit)}</span>
+            <div class="rev-header-summary">
+              <span class="muted">Doanh thu: <strong class="num" style="color:var(--text);">${App.formatVND(day.totalSales)}</strong></span>
+              <span class="rev-profit-pill num">Lãi: ${App.formatVND(day.totalProfit)}</span>
             </div>
           </div>
           <div class="table-wrap">
@@ -243,25 +379,17 @@ window.RevenuePage = (() => {
                 <tr>
                   <th class="col-stt">STT</th>
                   <th>Sản phẩm</th>
-                  <th class="num col-qty">Tổng SL bán</th>
-                  <th class="num col-total">Tổng doanh thu</th>
-                  <th class="num col-total">Tổng giá vốn</th>
-                  <th class="num col-total">Lợi nhuận</th>
-                  <th class="num col-unit">Biên lãi</th>
+                  <th class="num col-qty">SL</th>
+                  <th class="num col-price">Doanh thu</th>
+                  <th class="num col-price">Giá vốn</th>
+                  <th class="num col-price">Lợi nhuận</th>
+                  <th class="num col-qty">Biên lãi</th>
                 </tr>
               </thead>
-              <tbody>${rowsHtml}</tbody>
-              <tfoot>
-                ${discountRowHtml}
-                <tr style="font-weight:700;">
-                  <td colspan="2">TỔNG NGÀY ${formatDateVN(dateStr)}</td>
-                  <td class="num col-qty">${App.formatNumber(dayQty)}</td>
-                  <td class="num col-total">${App.formatVND(dayNetTotal)}</td>
-                  <td class="num col-total">${App.formatVND(dayCostTotal)}</td>
-                  <td class="num col-total ${dayProfit < 0 ? 'error-text' : 'accent-text'}">${App.formatVND(dayProfit)}</td>
-                  <td class="num col-unit">${dayMargin}%</td>
-                </tr>
-              </tfoot>
+              <tbody>
+                ${bodyRowsHtml}
+                ${footerRowHtml}
+              </tbody>
             </table>
           </div>
         </div>
@@ -269,8 +397,20 @@ window.RevenuePage = (() => {
     }).join('');
   }
 
-  if (dateFilterEl) dateFilterEl.addEventListener('change', render);
+  if (viewSwitcherEl) {
+    viewSwitcherEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.view-btn');
+      if (!btn) return;
+      dateMode = btn.dataset.mode;
+      viewSwitcherEl.querySelectorAll('.view-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      populateDateFilter();
+      render();
+    });
+  }
+
   if (searchInput) searchInput.addEventListener('input', render);
+  if (dateFilterEl) dateFilterEl.addEventListener('change', render);
 
   return { load };
 })();

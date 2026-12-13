@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sổ Tính Cost & Doanh Thu</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 
 <body>
@@ -480,6 +480,14 @@
             </div>
           </div>
 
+          <div class="toolbar sales-toolbar">
+            <span class="muted">Chọn mốc ngày hiển thị tiêu đề trên cùng:</span>
+            <div class="view-switcher" id="revenue-view-switcher">
+              <button type="button" class="view-btn active" data-mode="completed">Theo ngày hoàn thành</button>
+              <button type="button" class="view-btn" data-mode="order">Theo ngày đặt</button>
+            </div>
+          </div>
+
           <div id="revenue-by-date-container" class="sales-group-list">
             <div class="card empty-cell">Đang tải dữ liệu...</div>
           </div>
@@ -698,9 +706,9 @@
   <script src="js/materials.js?v=14"></script>
   <script src="js/unit_costs.js"></script>
   <script src="js/products.js"></script>
-  <script src="js/sales.js?v=10"></script>
+  <script src="js/sales.js?v=22"></script>
   <script src="js/deposits.js?v=10"></script>
-  <script src="js/revenue.js?v=10"></script>
+  <script src="js/revenue.js?v=23"></script>
   <script src="js/production.js?v=10"></script>
 </body>
 

@@ -1411,3 +1411,88 @@ input.deposit-input:focus {
         grid-column: 1 / -1;
     }
 }
+/* ==================== DOANH THU THEO NGÀY & KHÁCH HÀNG ==================== */
+.rev-day-card {
+    border-left: 4px solid var(--accent);
+}
+
+.rev-header-summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.rev-profit-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 12px;
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.data-table tbody tr.rev-customer-row td {
+    background: #F8FAFC;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 12px;
+}
+
+.rev-customer-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.rev-customer-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.rev-customer-name {
+    font-size: 13.5px;
+    color: var(--text);
+}
+
+.rev-customer-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12.5px;
+}
+
+.rev-meta-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    color: var(--muted);
+}
+
+.rev-chip-unpaid {
+    background: #FEF3C7;
+    border-color: #FCD34D;
+    color: #92400E;
+    font-weight: 600;
+}
+
+.rev-badge-wholesale {
+    background: #EFF6FF;
+    color: #1D4ED8;
+    border-color: #BFDBFE;
+}
+
+.data-table tbody tr.rev-total-row td {
+    background: #F8FAFC;
+    border-top: 2px solid var(--border-strong);
+}
